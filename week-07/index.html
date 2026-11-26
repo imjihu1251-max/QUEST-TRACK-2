@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정수의 탑 · RPG</title>
+<style>
+  :root {
+    --bg: #0e1020; --panel: #181b33; --panel2: #20244a; --line: #2f3466;
+    --text: #eef0ff; --soft: #a6abd6; --gold: #ffd166; --hp: #ff5d73; --exp: #5bd1ff;
+    --good: #5be39a; --warn: #ffb02e;
+    --r-common: #b8c0cc; --r-rare: #4da3ff; --r-epic: #b56cff; --r-legend: #ffb02e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #2a2f6b, var(--bg)) fixed;
+    background-color: var(--bg);
+    color: var(--text); min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; }
+
+  /* ---------- 위쪽 줄 ---------- */
+  .top {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 16px; background: rgba(14,16,32,0.85);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .logo { font-weight: 800; font-size: clamp(16px, 4vw, 20px); letter-spacing: -0.5px; white-space: nowrap; }
+  .logo span { color: var(--gold); }
+  .login-slot {
+    border: 2px dashed #5a609c; color: var(--soft); background: transparent;
+    padding: 7px 14px; border-radius: 10px; font-size: 14px; cursor: not-allowed; white-space: nowrap;
+  }
+
+  /* ---------- 큰 틀 ---------- */
+  .app { max-width: 1120px; margin: 0 auto; padding: 14px 12px 40px; display: grid; gap: 14px; }
+  .app > * { min-width: 0; }
+  @media (min-width: 880px) {
+    .app { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
+    .side { position: sticky; top: 64px; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+  .main { display: grid; gap: 14px; min-width: 0; }
+
+  /* ---------- 상태 ---------- */
+  .status { display: grid; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .name { font-weight: 800; font-size: 18px; word-break: break-all; }
+  .lv { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 14px; }
+  .gold { color: var(--gold); font-weight: 700; margin-left: auto; }
+  .bar { position: relative; height: 16px; background: #0b0d1c; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .35s ease; }
+  .bar > b { position: absolute; inset: 0; font-size: 11px; line-height: 14px; text-align: center; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  .bar.hp > i { background: linear-gradient(90deg, #ff3d5a, #ff8a7a); }
+  .bar.exp > i { background: linear-gradient(90deg, #3aa8ff, #7ef0ff); }
+  .bar.ehp > i { background: linear-gradient(90deg, #ff7a2e, #ffd166); }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .stat { background: var(--panel2); border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 12px; color: var(--soft); }
+  .stat b { display: block; color: var(--text); font-size: 16px; }
+  .saved { font-size: 12px; color: var(--soft); }
+
+  /* ---------- 전투 ---------- */
+  .battle { position: relative; overflow: hidden; padding: 0; }
+  .stage-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; font-weight: 700; flex-wrap: wrap; }
+  .stage-title small { color: var(--soft); font-weight: 400; }
+  .boss-tag { background: #ff3d5a; color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 12px; margin-right: 6px; }
+  .field {
+    position: relative; height: clamp(200px, 42vw, 280px);
+    display: grid; grid-template-columns: 1fr 1fr; align-items: end; padding: 0 4% 18px;
+    background: var(--field, linear-gradient(#5aa7ff, #b7e3ff 55%, #5fbf6a 56%, #3d8f48));
+  }
+  .unit { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .unit .spr { width: clamp(90px, 22vw, 150px); aspect-ratio: 1; filter: drop-shadow(0 8px 6px rgba(0,0,0,.35)); }
+  .unit.enemy .spr.boss { width: clamp(120px, 30vw, 200px); }
+  .unit .tag { background: rgba(0,0,0,.55); border-radius: 8px; padding: 3px 8px; font-size: 13px; font-weight: 700; max-width: 100%; text-align: center; }
+  .unit .tag .bar { margin-top: 4px; width: clamp(90px, 22vw, 160px); height: 10px; }
+  .intent { position: absolute; top: 10px; right: 10px; left: 10px; text-align: center; pointer-events: none; }
+  .intent span { display: inline-block; background: rgba(0,0,0,.65); border-radius: 10px; padding: 5px 12px; font-size: 13px; font-weight: 700; }
+  .intent .danger { background: #c8102e; animation: pulse .6s infinite alternate; }
+  .stun { color: #ffe66d; }
+  @keyframes pulse { to { transform: scale(1.06); } }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+  .lunge-r { animation: lungeR .3s; } @keyframes lungeR { 50% { transform: translateX(30%); } }
+  .lunge-l { animation: lungeL .3s; } @keyframes lungeL { 50% { transform: translateX(-30%); } }
+  .die { animation: die .5s forwards; } @keyframes die { to { opacity: 0; transform: scale(.6) translateY(20px); } }
+  .appear { animation: appear .4s; } @keyframes appear { from { opacity: 0; transform: scale(.7); } }
+  .float {
+    position: absolute; font-weight: 900; font-size: 22px; pointer-events: none; z-index: 5;
+    text-shadow: 0 2px 0 #000, 0 0 6px #000; animation: floatUp .9s forwards;
+  }
+  .float.crit { font-size: 30px; color: var(--warn); }
+  .float.heal { color: var(--good); }
+  .float.miss { color: #ddd; font-size: 18px; }
+  @keyframes floatUp { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -60px); opacity: 0; } }
+  .log { margin: 0; padding: 10px 14px; list-style: none; font-size: 13px; color: var(--soft); min-height: 92px; background: #121429; }
+  .log li { padding: 2px 0; }
+  .log li:first-child { color: var(--text); }
+
+  /* ---------- 행동 단추 ---------- */
+  .actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .btn {
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    border-radius: 12px; padding: 12px 8px; font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: transform .08s, background .15s; min-height: 48px;
+  }
+  .btn:hover:not(:disabled) { background: #2b3070; }
+  .btn:active:not(:disabled) { transform: scale(.96); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn small { display: block; font-size: 11px; color: var(--soft); font-weight: 400; margin-top: 2px; }
+  .btn.main { background: linear-gradient(#ff6b6b, #d63a4a); border-color: #ff8a8a; }
+  .btn.skill { background: linear-gradient(#4a3fb0, #2f2780); border-color: #7a6cff; }
+  .btn.gold { background: linear-gradient(#ffcf5a, #e09a1c); color: #2a1a00; border-color: #ffe08a; }
+  .btn.small { padding: 6px 10px; font-size: 13px; min-height: 34px; border-radius: 9px; }
+
+  /* ---------- 옆 칸(탭) ---------- */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .tab { border: 1px solid var(--line); background: transparent; color: var(--soft); border-radius: 10px; padding: 9px 4px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  .tab.on { background: var(--panel2); color: var(--text); border-color: #5a609c; }
+  h3 { margin: 14px 0 8px; font-size: 14px; color: var(--soft); }
+  h3:first-child { margin-top: 0; }
+  .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .slot { background: var(--panel2); border: 2px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; min-height: 86px; font-size: 12px; word-break: keep-all; }
+  .slot .ic { font-size: 24px; display: block; }
+  .slot .k { color: var(--soft); font-size: 11px; }
+  .items { display: grid; gap: 6px; }
+  .item { display: flex; align-items: center; gap: 8px; background: var(--panel2); border-radius: 10px; padding: 8px; border-left: 4px solid var(--r-common); }
+  .item .ic { font-size: 22px; flex: none; }
+  .item .txt { flex: 1; min-width: 0; font-size: 13px; }
+  .item .txt b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+  .item .btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .up { color: var(--good); } .down { color: var(--hp); }
+  .r-common { color: var(--r-common); border-color: var(--r-common) !important; }
+  .r-rare { color: var(--r-rare); border-color: var(--r-rare) !important; }
+  .r-epic { color: var(--r-epic); border-color: var(--r-epic) !important; }
+  .r-legend { color: var(--r-legend); border-color: var(--r-legend) !important; }
+  .empty { color: var(--soft); font-size: 13px; text-align: center; padding: 14px; }
+  .pips { letter-spacing: 2px; color: var(--gold); }
+  table.rank { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.rank th, table.rank td { padding: 7px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+  table.rank th { color: var(--soft); font-weight: 600; }
+  table.rank td.nm { text-align: left; overflow-wrap: anywhere; }
+  table.rank tr.new td { background: rgba(255, 209, 102, .12); }
+  .note { font-size: 12px; color: var(--soft); margin-top: 10px; line-height: 1.5; }
+
+  /* ---------- 창(모달) ---------- */
+  .modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 16px; }
+  .modal.on { display: flex; }
+  .modal .box { background: var(--panel); border: 1px solid #5a609c; border-radius: 18px; padding: 20px; width: min(420px, 100%); max-height: 90vh; overflow: auto; animation: appear .25s; }
+  .modal h2 { margin: 0 0 10px; font-size: 20px; }
+  .modal p { margin: 6px 0; line-height: 1.5; }
+  .modal .mbtns { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .modal .mbtns .btn { flex: 1; }
+  .modal input { width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d1c; color: var(--text); margin-top: 8px; }
+  .loot { display: grid; gap: 4px; margin-top: 8px; font-size: 14px; }
+  .foot { text-align: center; font-size: 12px; color: var(--soft); padding: 4px; }
+  .foot button { background: none; border: none; color: var(--soft); text-decoration: underline; cursor: pointer; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo">⚔ 정수의 <span>탑</span></div>
+  <!-- 로그인은 아직 만들지 않음. 나중에 이 자리에 붙인다. -->
+  <button class="login-slot" id="loginSlot" type="button" disabled>로그인 자리</button>
+</header>
+
+<div class="app">
+  <div class="main">
+    <section class="card status" id="status"></section>
+
+    <section class="card battle" id="battle">
+      <div class="stage-title" id="stageTitle"></div>
+      <div class="field" id="field">
+        <div class="intent" id="intent"></div>
+        <div class="unit player" id="playerUnit"></div>
+        <div class="unit enemy" id="enemyUnit"></div>
+      </div>
+      <ul class="log" id="log"></ul>
+    </section>
+
+    <section class="actions" id="actions"></section>
+  </div>
+
+  <aside class="card side">
+    <div class="tabs">
+      <button class="tab on" data-tab="bag" type="button">🎒 가방</button>
+      <button class="tab" data-tab="abil" type="button">✨ 능력</button>
+      <button class="tab" data-tab="rank" type="button">🏆 랭킹</button>
+    </div>
+    <div id="panel"></div>
+  </aside>
+
+  <div class="foot">기록은 이 기기의 브라우저에 저장돼요 · <button type="button" id="resetBtn">처음부터 다시</button></div>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+/* =====================================================================
+   저장소 — 기록을 저장하고 불러오는 코드는 모두 여기에만 있다.
+   지금은 이 기기의 브라우저(localStorage)에 저장한다.
+   나중에 로그인과 보관함을 붙일 때 이 부분만 바꾸면 된다.
+   ===================================================================== */
+const Store = (() => {
+  const SAVE_KEY = 'qt2-week07-rpg-save-v1';
+  const RANK_KEY = 'qt2-week07-rpg-rank-v1';
+  function read(key) {
+    try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; }
+    catch (e) { return null; }
+  }
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { return false; }
+  }
+  return {
+    loadGame()      { return read(SAVE_KEY); },
+    saveGame(data)  { return write(SAVE_KEY, data); },
+    clearGame()     { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} },
+    loadRanking()   { return read(RANK_KEY) || []; },
+    saveRanking(l)  { return write(RANK_KEY, l); },
+  };
+})();
+
+/* =====================================================================
+   게임 자료
+   ===================================================================== */
+const RARITY = {
+  common: { name: '일반', mult: 1.0,  cls: 'r-common' },
+  rare:   { name: '희귀', mult: 1.35, cls: 'r-rare' },
+  epic:   { name: '영웅', mult: 1.8,  cls: 'r-epic' },
+  legend: { name: '전설', mult: 2.5,  cls: 'r-legend' },
+};
+const KIND = {
+  weapon: { name: '무기',   icon: '🗡', bases: ['검', '도끼', '창', '대검', '단검'] },
+  armor:  { name: '갑옷',   icon: '🛡', bases: ['가죽 갑옷', '사슬 갑옷', '판금 갑옷', '로브'] },
+  ring:   { name: '장신구', icon: '💍', bases: ['반지', '목걸이', '부적'] },
+};
+const PREFIX = {
+  common: ['낡은', '평범한', '튼튼한'],
+  rare:   ['날카로운', '푸른', '기사의'],
+  epic:   ['폭풍의', '그림자', '영웅의'],
+  legend: ['용살자의', '태양의', '전설의'],
+};
+
+const REGIONS = [
+  { name: '푸른 초원', field: 'linear-gradient(#5aa7ff, #b7e3ff 55%, #5fbf6a 56%, #3d8f48)', mobs: ['slime', 'wolf', 'bat'] },
+  { name: '어두운 동굴', field: 'linear-gradient(#1c1b2e, #3b3557 55%, #4a4038 56%, #2c2621)', mobs: ['bat', 'golem', 'ghost'] },
+  { name: '불타는 화산', field: 'linear-gradient(#3b0d0d, #b8431f 55%, #4b2a24 56%, #2a1512)', mobs: ['golem', 'salamander', 'ghost'] },
+  { name: '어둠의 성', field: 'linear-gradient(#0c0a1f, #3d2a66 55%, #3a3a4a 56%, #1d1d27)', mobs: ['salamander', 'skeleton', 'ghost'] },
+];
+
+const MONSTERS = {
+  slime:      { name: '슬라임',   hp: 30, atk: 6,  def: 1, exp: 6,  gold: 5 },
+  wolf:       { name: '늑대',     hp: 38, atk: 9,  def: 2, exp: 8,  gold: 7 },
+  bat:        { name: '박쥐',     hp: 26, atk: 8,  def: 1, exp: 7,  gold: 6 },
+  golem:      { name: '바위 골렘', hp: 60, atk: 9,  def: 6, exp: 11, gold: 10 },
+  ghost:      { name: '유령',     hp: 40, atk: 11, def: 3, exp: 10, gold: 9, dodge: 0.12 },
+  salamander: { name: '불도마뱀', hp: 50, atk: 13, def: 4, exp: 12, gold: 11 },
+  skeleton:   { name: '해골 기사', hp: 65, atk: 14, def: 7, exp: 14, gold: 13 },
+};
+const BOSSES = {
+  slimeking: { name: '슬라임 킹',  hp: 140, atk: 10, def: 2, exp: 60, gold: 60, pattern: ['attack', 'heal', 'charge', 'big'] },
+  giant:     { name: '동굴 거인',  hp: 160, atk: 10, def: 4, exp: 70, gold: 70, pattern: ['attack', 'attack', 'charge', 'big'] },
+  dragon:    { name: '화염 용',    hp: 150, atk: 12, def: 3, exp: 80, gold: 80, pattern: ['attack', 'multi', 'charge', 'big'] },
+  demon:     { name: '마왕',       hp: 170, atk: 12, def: 4, exp: 95, gold: 95, pattern: ['multi', 'attack', 'charge', 'big', 'heal'] },
+};
+const BOSS_ORDER = ['slimeking', 'giant', 'dragon', 'demon'];
+
+/* 정수와 능력: 몬스터를 잡으면 가끔 정수가 나오고, 섭취하면 능력이 생긴다. 다시 먹으면 단계가 오른다. */
+const MAX_AB = 5;
+const ESSENCE = {
+  slime:      { ab: '재생',       icon: '💧', type: 'passive', desc: l => `내 차례마다 최대 HP의 ${2 * l}% 회복` },
+  wolf:       { ab: '연속 베기',  icon: '🐺', type: 'active', cd: 3, desc: l => `공격력 ${(0.7 + 0.15 * l).toFixed(2)}배로 2번 벤다` },
+  bat:        { ab: '흡혈',       icon: '🦇', type: 'passive', desc: l => `준 피해의 ${8 * l}%만큼 HP 회복` },
+  golem:      { ab: '바위 피부',  icon: '🪨', type: 'passive', desc: l => `방어력 +${4 * l}` },
+  ghost:      { ab: '그림자 걸음', icon: '👻', type: 'passive', desc: l => `${8 * l}% 확률로 적의 공격을 피함` },
+  salamander: { ab: '화염구',     icon: '🔥', type: 'active', cd: 4, desc: l => `공격력 ${(2 + 0.4 * l).toFixed(1)}배 불덩이` },
+  skeleton:   { ab: '뼈 방패',    icon: '🦴', type: 'active', cd: 5, desc: l => `${1 + Math.ceil(l / 2)}턴 동안 받는 피해 -70%` },
+  slimeking:  { ab: '거대화',     icon: '👑', type: 'passive', desc: l => `최대 HP +${12 * l}%` },
+  giant:      { ab: '대지 강타',  icon: '⛰', type: 'active', cd: 5, desc: l => `공격력 ${(2.5 + 0.3 * l).toFixed(1)}배 + 적 1턴 기절` },
+  dragon:     { ab: '용의 숨결',  icon: '🐉', type: 'active', cd: 6, desc: l => `공격력 ${(3.5 + 0.5 * l).toFixed(1)}배, 방어 무시` },
+  demon:      { ab: '마왕의 눈',  icon: '👁', type: 'passive', desc: l => `치명타 확률 +${8 * l}%, 치명타 피해 2배` },
+};
+function essenceName(k) { return (MONSTERS[k] || BOSSES[k]).name + ' 정수'; }
+
+/* =====================================================================
+   몬스터 그림 (SVG)
+   ===================================================================== */
+const SPR = {
+  player: (c) => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="30" ry="6" fill="#0004"/>
+    <rect x="40" y="58" width="40" height="44" rx="10" fill="#3f6fd8"/><rect x="40" y="70" width="40" height="8" fill="#2b4fa8"/>
+    <circle cx="60" cy="40" r="20" fill="#ffd9b3"/><path d="M38 40 Q40 14 60 14 Q80 14 82 40 L76 34 Q60 26 44 34Z" fill="#c9ced8"/>
+    <rect x="56" y="14" width="8" height="10" fill="#e14b4b"/><circle cx="53" cy="42" r="3" fill="#222"/><circle cx="67" cy="42" r="3" fill="#222"/>
+    <rect x="80" y="30" width="6" height="58" rx="2" fill="${c}" transform="rotate(20 83 60)"/><rect x="74" y="72" width="18" height="5" rx="2" fill="#8a5a2b" transform="rotate(20 83 74)"/>
+    <ellipse cx="36" cy="76" rx="12" ry="16" fill="#7a8aa8" stroke="#c9ced8" stroke-width="3"/>
+    <rect x="44" y="100" width="10" height="10" rx="3" fill="#333"/><rect x="66" y="100" width="10" height="10" rx="3" fill="#333"/></svg>`,
+  slime: () => `<svg viewBox="0 0 120 120"><defs><radialGradient id="gs" cx=".35" cy=".3"><stop offset="0" stop-color="#b8ffb0"/><stop offset="1" stop-color="#2fae4a"/></radialGradient></defs>
+    <ellipse cx="60" cy="108" rx="40" ry="7" fill="#0004"/><path d="M18 100 Q14 50 60 36 Q106 50 102 100 Z" fill="url(#gs)"/>
+    <ellipse cx="44" cy="56" rx="8" ry="5" fill="#fff8"/><circle cx="48" cy="74" r="6" fill="#123"/><circle cx="72" cy="74" r="6" fill="#123"/>
+    <circle cx="50" cy="72" r="2" fill="#fff"/><circle cx="74" cy="72" r="2" fill="#fff"/><path d="M52 88 Q60 94 68 88" stroke="#123" stroke-width="3" fill="none"/></svg>`,
+  wolf: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="110" rx="38" ry="6" fill="#0004"/>
+    <path d="M28 40 L36 10 L50 34 Z M92 40 L84 10 L70 34 Z" fill="#6b7280"/><path d="M33 34 L37 18 L45 32Z M87 34 L83 18 L75 32Z" fill="#f4a5b0"/>
+    <path d="M24 46 Q60 18 96 46 L92 82 Q60 112 28 82 Z" fill="#8b93a1"/><path d="M42 74 Q60 104 78 74 Q60 82 42 74Z" fill="#e5e7eb"/>
+    <path d="M40 56 L54 60 L40 64Z M80 56 L66 60 L80 64Z" fill="#ffd23f"/><ellipse cx="60" cy="80" rx="7" ry="5" fill="#1f2937"/>
+    <path d="M52 92 L55 99 L58 92 M62 92 L65 99 L68 92" fill="#fff"/></svg>`,
+  bat: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="110" rx="26" ry="5" fill="#0004"/>
+    <path d="M60 60 Q30 20 6 44 Q20 50 18 62 Q30 56 34 70 Q44 60 60 70Z" fill="#5b3a8a"/><path d="M60 60 Q90 20 114 44 Q100 50 102 62 Q90 56 86 70 Q76 60 60 70Z" fill="#5b3a8a"/>
+    <ellipse cx="60" cy="66" rx="18" ry="22" fill="#7c4dbe"/><path d="M48 48 L50 36 L56 46Z M72 48 L70 36 L64 46Z" fill="#7c4dbe"/>
+    <circle cx="53" cy="62" r="4" fill="#ff4d6d"/><circle cx="67" cy="62" r="4" fill="#ff4d6d"/><path d="M54 74 L56 80 L58 74 M62 74 L64 80 L66 74" fill="#fff"/></svg>`,
+  golem: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="40" ry="6" fill="#0004"/>
+    <rect x="30" y="44" width="60" height="50" rx="10" fill="#8d8277"/><rect x="38" y="16" width="44" height="34" rx="9" fill="#a3978a"/>
+    <rect x="10" y="48" width="22" height="40" rx="9" fill="#7b7066"/><rect x="88" y="48" width="22" height="40" rx="9" fill="#7b7066"/>
+    <rect x="36" y="92" width="18" height="18" rx="5" fill="#6d635a"/><rect x="66" y="92" width="18" height="18" rx="5" fill="#6d635a"/>
+    <rect x="47" y="30" width="9" height="6" rx="2" fill="#5ff3ff"/><rect x="64" y="30" width="9" height="6" rx="2" fill="#5ff3ff"/>
+    <path d="M46 60 L56 70 L50 80 M74 56 L68 66" stroke="#5d544c" stroke-width="3" fill="none"/></svg>`,
+  ghost: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="24" ry="5" fill="#0003"/>
+    <path d="M26 100 L26 52 Q26 18 60 18 Q94 18 94 52 L94 100 L84 92 L74 100 L64 92 L54 100 L44 92 L34 100Z" fill="#eef3ff" opacity=".88"/>
+    <ellipse cx="48" cy="52" rx="7" ry="10" fill="#1b1f3a"/><ellipse cx="72" cy="52" rx="7" ry="10" fill="#1b1f3a"/><ellipse cx="60" cy="74" rx="8" ry="6" fill="#1b1f3a"/></svg>`,
+  salamander: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="110" rx="42" ry="6" fill="#0004"/>
+    <path d="M60 30 Q66 16 60 4 Q76 16 70 32Z M44 36 Q44 22 36 14 Q54 20 52 36Z" fill="#ffcf3f"/>
+    <path d="M100 96 Q118 80 108 62 Q104 82 88 86Z" fill="#e2551d"/><ellipse cx="62" cy="76" rx="38" ry="24" fill="#f26b2a"/>
+    <ellipse cx="52" cy="48" rx="24" ry="18" fill="#ff8a3d"/><circle cx="44" cy="44" r="5" fill="#fff"/><circle cx="45" cy="44" r="3" fill="#111"/>
+    <path d="M30 56 Q40 62 50 56" stroke="#7a1f00" stroke-width="3" fill="none"/><ellipse cx="62" cy="82" rx="22" ry="10" fill="#ffd08a"/>
+    <rect x="34" y="92" width="10" height="14" rx="4" fill="#c84a17"/><rect x="78" y="92" width="10" height="14" rx="4" fill="#c84a17"/></svg>`,
+  skeleton: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="32" ry="6" fill="#0004"/>
+    <rect x="92" y="10" width="7" height="70" rx="2" fill="#c8d0dc"/><rect x="84" y="74" width="23" height="6" rx="2" fill="#7a5a2b"/>
+    <path d="M60 58 L60 96 M44 66 L76 66 M46 74 L74 74 M48 82 L72 82" stroke="#e8e4d8" stroke-width="5" stroke-linecap="round"/>
+    <path d="M60 96 L48 110 M60 96 L72 110 M44 64 L30 86 M76 64 L92 76" stroke="#e8e4d8" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="60" cy="36" r="22" fill="#f1ede2"/><rect x="48" y="50" width="24" height="10" rx="3" fill="#f1ede2"/>
+    <circle cx="51" cy="36" r="6" fill="#1a1a1a"/><circle cx="69" cy="36" r="6" fill="#1a1a1a"/><circle cx="51" cy="36" r="2" fill="#ff3b3b"/><circle cx="69" cy="36" r="2" fill="#ff3b3b"/>
+    <path d="M38 22 Q60 4 82 22 L82 28 L38 28Z" fill="#4b5563"/></svg>`,
+  slimeking: () => `<svg viewBox="0 0 120 120"><defs><radialGradient id="gk" cx=".35" cy=".3"><stop offset="0" stop-color="#9fe8ff"/><stop offset="1" stop-color="#1f6fd1"/></radialGradient></defs>
+    <ellipse cx="60" cy="110" rx="50" ry="7" fill="#0004"/><path d="M8 104 Q4 44 60 32 Q116 44 112 104 Z" fill="url(#gk)"/>
+    <path d="M36 34 L40 10 L52 24 L60 6 L68 24 L80 10 L84 34 Z" fill="#ffd23f" stroke="#c99400" stroke-width="2"/><circle cx="60" cy="22" r="4" fill="#ff3b6b"/>
+    <ellipse cx="40" cy="54" rx="9" ry="5" fill="#fff8"/><path d="M38 70 L52 76 M82 70 L68 76" stroke="#0b2447" stroke-width="4"/>
+    <circle cx="46" cy="80" r="6" fill="#0b2447"/><circle cx="74" cy="80" r="6" fill="#0b2447"/><path d="M48 94 Q60 88 72 94" stroke="#0b2447" stroke-width="4" fill="none"/></svg>`,
+  giant: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="114" rx="44" ry="6" fill="#0004"/>
+    <rect x="94" y="20" width="14" height="70" rx="6" fill="#6b4423" transform="rotate(18 100 55)"/><circle cx="108" cy="22" r="13" fill="#5a3a1e"/>
+    <rect x="26" y="46" width="68" height="54" rx="16" fill="#7d8f5a"/><rect x="34" y="70" width="52" height="12" fill="#5b3a1e"/>
+    <circle cx="60" cy="34" r="22" fill="#8fa36a"/><path d="M44 30 L54 34 M76 30 L66 34" stroke="#2c3519" stroke-width="4"/>
+    <circle cx="50" cy="38" r="4" fill="#ffef5a"/><circle cx="70" cy="38" r="4" fill="#ffef5a"/><path d="M50 48 L54 44 L58 48 L62 44 L66 48 L70 44" stroke="#fff" stroke-width="3" fill="none"/>
+    <rect x="14" y="54" width="18" height="40" rx="8" fill="#7d8f5a"/><rect x="36" y="98" width="18" height="14" rx="5" fill="#4a3520"/><rect x="66" y="98" width="18" height="14" rx="5" fill="#4a3520"/></svg>`,
+  dragon: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="114" rx="48" ry="6" fill="#0004"/>
+    <path d="M30 60 Q-4 30 4 8 Q22 30 40 44Z M90 60 Q124 30 116 8 Q98 30 80 44Z" fill="#8f1d1d"/>
+    <path d="M40 22 L30 2 L50 18Z M80 22 L90 2 L70 18Z" fill="#f5e6c8"/>
+    <ellipse cx="60" cy="80" rx="34" ry="28" fill="#c62828"/><ellipse cx="60" cy="88" rx="20" ry="18" fill="#ffb36b"/>
+    <path d="M34 30 Q60 10 86 30 L82 62 Q60 76 38 62Z" fill="#d93636"/><path d="M42 60 Q60 72 78 60 L74 70 Q60 78 46 70Z" fill="#7a0f0f"/>
+    <path d="M42 38 L54 44 L42 46Z M78 38 L66 44 L78 46Z" fill="#ffe14d"/><circle cx="52" cy="56" r="2" fill="#300"/><circle cx="68" cy="56" r="2" fill="#300"/>
+    <path d="M50 66 L52 72 L54 66 M66 66 L68 72 L70 66" fill="#fff"/></svg>`,
+  demon: () => `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="114" rx="44" ry="6" fill="#0006"/>
+    <path d="M20 112 Q14 60 60 50 Q106 60 100 112Z" fill="#2a1240"/><path d="M60 52 L48 112 L72 112Z" fill="#5c1a7a"/>
+    <path d="M38 26 Q22 18 18 0 Q34 10 44 18Z M82 26 Q98 18 102 0 Q86 10 76 18Z" fill="#c9b8a6"/>
+    <circle cx="60" cy="36" r="22" fill="#7b3fa0"/><path d="M42 30 L56 38 L42 40Z M78 30 L64 38 L78 40Z" fill="#ff2e4d"/>
+    <path d="M48 48 Q60 56 72 48" stroke="#14061f" stroke-width="3" fill="none"/><circle cx="60" cy="80" r="7" fill="#ff2e4d" opacity=".85"/></svg>`,
+};
+
+/* =====================================================================
+   상태
+   ===================================================================== */
+let S = null;      // 저장되는 것: 이름, 레벨, 경험치, 돈, 스테이지, 무기·아이템, 정수, 능력
+let B = null;      // 지금 전투 (저장하지 않음 — 스테이지를 깨면 저장)
+let busy = false;
+let tab = 'bag';
+let lastRankAt = 0;
+let lastSaved = null;
+
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function newState(name) {
+  return {
+    v: 1, name, lv: 1, exp: 0, gold: 0, stage: 1, hp: 100, potions: 3,
+    equip: {
+      weapon: { id: uid(), kind: 'weapon', rarity: 'common', name: '나무 검', atk: 3 },
+      armor: null, ring: null,
+    },
+    bag: [], essences: {}, abilities: {},
+    stats: { kills: 0, bossKills: 0, bestStage: 0 },
+  };
+}
+
+/* ---------- 능력치 계산 ---------- */
+function ab(k) { return S.abilities[k] || 0; }
+function maxHp() {
+  const base = 100 + (S.lv - 1) * 12 + (S.equip.ring ? S.equip.ring.hp : 0);
+  return Math.round(base * (1 + 0.12 * ab('slimeking')));
+}
+function atk() { return 10 + (S.lv - 1) * 3 + (S.equip.weapon ? S.equip.weapon.atk : 0); }
+function def() { return 3 + (S.lv - 1) + (S.equip.armor ? S.equip.armor.def : 0) + 4 * ab('golem'); }
+function crit() { return 0.05 + 0.08 * ab('demon'); }
+function needExp(lv) { return Math.round(25 * Math.pow(lv, 1.5)); }
+
+/* ---------- 저장 ---------- */
+function save() {
+  if (Store.saveGame(S)) lastSaved = new Date();
+}
+
+/* =====================================================================
+   아이템 만들기
+   ===================================================================== */
+function rollRarity(min) {
+  const order = ['common', 'rare', 'epic', 'legend'];
+  const r = Math.random() * 100;
+  let k = r < 2 ? 'legend' : r < 12 ? 'epic' : r < 40 ? 'rare' : 'common';
+  if (order.indexOf(k) < order.indexOf(min)) k = min;
+  return k;
+}
+function makeItem(stage, minRarity) {
+  const kind = pick(['weapon', 'weapon', 'armor', 'ring']);
+  const rarity = rollRarity(minRarity || 'common');
+  const m = RARITY[rarity].mult * rnd(0.85, 1.15);
+  const it = { id: uid(), kind, rarity, name: `${pick(PREFIX[rarity])} ${pick(KIND[kind].bases)}` };
+  if (kind === 'weapon') it.atk = Math.max(1, Math.round((4 + stage * 2) * m));
+  if (kind === 'armor')  it.def = Math.max(1, Math.round((2 + stage) * m));
+  if (kind === 'ring')   it.hp  = Math.max(5, Math.round((10 + stage * 6) * m));
+  return it;
+}
+function itemStat(it) {
+  if (!it) return '';
+  if (it.kind === 'weapon') return `공격력 +${it.atk}`;
+  if (it.kind === 'armor') return `방어력 +${it.def}`;
+  return `최대 HP +${it.hp}`;
+}
+function itemValue(it) { return (it.atk || 0) * 3 + (it.def || 0) * 4 + Math.round((it.hp || 0) / 2) + 5; }
+
+/* =====================================================================
+   전투
+   ===================================================================== */
+function isBossStage(st) { return st % 5 === 0; }
+function region(st) { return REGIONS[Math.floor((st - 1) / 5) % REGIONS.length]; }
+
+function makeEnemy(st, boss) {
+  const hpS = 1 + (st - 1) * 0.3, atkS = 1 + (st - 1) * 0.18, defA = Math.floor(st * 0.8);
+  let key, d;
+  if (boss) { key = BOSS_ORDER[(st / 5 - 1) % BOSS_ORDER.length]; d = BOSSES[key]; }
+  else { key = pick(region(st).mobs); d = MONSTERS[key]; }
+  const hp = Math.round(d.hp * hpS);
+  return {
+    key, boss, name: d.name, hp, maxHp: hp,
+    atk: Math.round(d.atk * atkS), def: d.def + defA, dodge: d.dodge || 0,
+    exp: Math.round(d.exp * (1 + (st - 1) * 0.25)), gold: Math.round(d.gold * (1 + (st - 1) * 0.2)),
+    pattern: d.pattern || null, step: 0, charging: false, enraged: false, stun: 0,
+  };
+}
+
+/* practice = true 이면 이전 스테이지에서 힘 기르기 (스테이지는 오르지 않고 랭킹에도 안 올라감) */
+function startStage(practice) {
+  const st = practice ? Math.max(1, S.stage - 1) : S.stage;
+  const boss = !practice && isBossStage(st);
+  B = {
+    st, practice: !!practice, boss, wave: 1, waves: boss ? 1 : 3, turns: 0, taken: 0,
+    cd: {}, guard: false, bone: 0, log: [], loot: { gold: 0, exp: 0, items: [], essences: [], potions: 0 },
+    enemy: null,
+  };
+  S.hp = maxHp();
+  nextEnemy(true);
+}
+function nextEnemy(first) {
+  B.enemy = makeEnemy(B.st, B.boss);
+  $('enemyUnit').dataset.k = ''; // 같은 몬스터가 또 나와도 그림을 새로 그린다 (쓰러지는 효과 지우기)
+  log(B.boss ? `⚠ 보스 「${B.enemy.name}」 등장!` : `${B.enemy.name}이(가) 나타났다! (${B.wave}/${B.waves})`);
+  busy = false;
+  renderAll();
+  const el = document.querySelector('#enemyUnit .spr');
+  if (el) el.classList.add('appear');
+}
+
+function log(t) { B.log.unshift(t); B.log = B.log.slice(0, 5); }
+
+function dmgCalc(power, targetDef, ignoreDef, critRate, critMul) {
+  let d = power * rnd(0.9, 1.1);
+  const isCrit = Math.random() < critRate;
+  if (isCrit) d *= critMul;
+  if (!ignoreDef) d -= targetDef * 0.5;
+  return { dmg: Math.max(1, Math.round(d)), crit: isCrit };
+}
+
+function hitEnemy(mult, opts = {}) {
+  const e = B.enemy;
+  if (!opts.sure && e.dodge && Math.random() < e.dodge) {
+    floatText('빗나감', 'enemy', 'miss'); log(`${e.name}이(가) 피했다!`); return 0;
+  }
+  const r = dmgCalc(atk() * mult, e.def, opts.ignoreDef, crit(), ab('demon') ? 2 : 1.6);
+  e.hp = Math.max(0, e.hp - r.dmg);
+  floatText((r.crit ? '치명타! ' : '') + r.dmg, 'enemy', r.crit ? 'crit' : '');
+  anim('#enemyUnit .spr', 'shake');
+  if (ab('bat')) heal(Math.round(r.dmg * 0.08 * ab('bat')), true);
+  return r.dmg;
+}
+
+function heal(n, quiet) {
+  const before = S.hp;
+  S.hp = Math.min(maxHp(), S.hp + n);
+  const got = S.hp - before;
+  if (got > 0) floatText('+' + got, 'player', 'heal');
+  if (!quiet && got > 0) log(`HP ${got} 회복`);
+}
+
+/* 내 차례 */
+function act(type, key) {
+  if (busy || !B || !B.enemy || B.enemy.hp <= 0) return;
+  busy = true;
+  B.turns++;
+  B.guard = false;
+  anim('#playerUnit .spr', 'lunge-r');
+
+  if (type === 'attack') {
+    const d = hitEnemy(1);
+    if (d) log(`공격! ${B.enemy.name}에게 ${d} 피해`);
+  } else if (type === 'guard') {
+    B.guard = true;
+    log('방어 자세! 이번 공격 피해 -60%');
+    heal(Math.round(maxHp() * 0.04), true);
+  } else if (type === 'potion') {
+    if (S.potions <= 0) { busy = false; B.turns--; return; }
+    S.potions--;
+    heal(Math.round(maxHp() * 0.4));
+    log('물약을 마셨다');
+  } else if (type === 'skill') {
+    const l = ab(key), E = ESSENCE[key];
+    if (!l || (B.cd[key] || 0) > 0) { busy = false; B.turns--; return; }
+    B.cd[key] = E.cd + 1; // 아래에서 1 줄어든다
+    if (key === 'wolf') {
+      let t = 0; t += hitEnemy(0.7 + 0.15 * l); if (B.enemy.hp > 0) t += hitEnemy(0.7 + 0.15 * l);
+      log(`연속 베기! 모두 ${t} 피해`);
+    } else if (key === 'salamander') {
+      log(`화염구! ${hitEnemy(2 + 0.4 * l)} 피해`);
+    } else if (key === 'skeleton') {
+      B.bone = 1 + Math.ceil(l / 2); log(`뼈 방패! ${B.bone}턴 동안 단단해졌다`);
+    } else if (key === 'giant') {
+      const d = hitEnemy(2.5 + 0.3 * l, { sure: true });
+      B.enemy.stun = 1; log(`대지 강타! ${d} 피해, ${B.enemy.name} 기절`);
+    } else if (key === 'dragon') {
+      log(`용의 숨결! ${hitEnemy(3.5 + 0.5 * l, { sure: true, ignoreDef: true })} 피해`);
+    }
+  }
+
+  // 재생 능력
+  if (ab('slime')) heal(Math.round(maxHp() * 0.02 * ab('slime')), true);
+  // 쿨타임 줄이기
+  for (const k in B.cd) if (B.cd[k] > 0) B.cd[k]--;
+
+  renderAll();
+  if (B.enemy.hp <= 0) return setTimeout(winBattle, 450);
+  setTimeout(enemyTurn, 650);
+}
+
+/* 적 차례 */
+function enemyTurn() {
+  const e = B.enemy;
+  if (!e || e.hp <= 0) return;
+  if (e.boss && !e.enraged && e.hp <= e.maxHp / 2) {
+    e.enraged = true; e.atk = Math.round(e.atk * 1.3);
+    log(`🔥 ${e.name}이(가) 분노했다! 공격력이 오른다`);
+  }
+  if (e.stun > 0) {
+    e.stun--; log(`${e.name}은(는) 기절해서 움직이지 못한다`);
+    return endEnemyTurn();
+  }
+
+  let action = 'attack';
+  if (e.pattern) { action = e.pattern[e.step % e.pattern.length]; e.step++; }
+  else if (Math.random() < 0.15) action = 'strong';
+
+  anim('#enemyUnit .spr', 'lunge-l');
+  if (action === 'heal') {
+    const n = Math.round(e.maxHp * 0.05); e.hp = Math.min(e.maxHp, e.hp + n);
+    floatText('+' + n, 'enemy', 'heal'); log(`${e.name}이(가) 상처를 회복했다 (+${n})`);
+  } else if (action === 'charge') {
+    e.charging = true; log(`⚠ ${e.name}이(가) 힘을 모은다! 다음 공격을 방어하자`);
+  } else if (action === 'big') {
+    e.charging = false; hitPlayer(2.8, '강공격');
+  } else if (action === 'multi') {
+    for (let i = 0; i < 3 && S.hp > 0; i++) hitPlayer(0.55, i === 0 ? '연속 공격' : null);
+  } else if (action === 'strong') {
+    hitPlayer(1.5, '세게 공격');
+  } else {
+    hitPlayer(1, null);
+  }
+  endEnemyTurn();
+}
+function hitPlayer(mult, label) {
+  const e = B.enemy;
+  if (ab('ghost') && Math.random() < 0.08 * ab('ghost')) {
+    floatText('회피', 'player', 'miss'); log('그림자 걸음! 공격을 피했다'); return;
+  }
+  let { dmg } = dmgCalc(e.atk * mult, def(), false, 0.05, 1.5);
+  if (B.guard) dmg = Math.max(1, Math.round(dmg * 0.4));
+  if (B.bone > 0) dmg = Math.max(1, Math.round(dmg * 0.3));
+  S.hp = Math.max(0, S.hp - dmg);
+  B.taken += dmg;
+  floatText(dmg, 'player', mult >= 2 ? 'crit' : '');
+  anim('#playerUnit .spr', 'shake');
+  log(`${e.name}의 ${label || '공격'}! ${dmg} 피해`);
+}
+function endEnemyTurn() {
+  if (B.bone > 0) B.bone--;
+  renderAll();
+  if (S.hp <= 0) return setTimeout(lose, 500);
+  busy = false;
+  renderActions();
+}
+
+/* 이김 */
+function winBattle() {
+  const e = B.enemy;
+  anim('#enemyUnit .spr', 'die');
+  S.stats.kills++;
+  if (e.boss) S.stats.bossKills++;
+  B.loot.gold += e.gold; B.loot.exp += e.exp;
+  S.gold += e.gold;
+  gainExp(e.exp);
+  log(`${e.name}을(를) 쓰러뜨렸다! +${e.gold}G, 경험치 +${e.exp}`);
+
+  // 정수: 보통 몬스터는 가끔(12%), 보스는 꼭
+  if (e.boss || Math.random() < 0.12) {
+    S.essences[e.key] = (S.essences[e.key] || 0) + 1;
+    B.loot.essences.push(e.key);
+    log(`✨ ${essenceName(e.key)}이(가) 떨어졌다!`);
+  }
+  // 장비
+  if (e.boss || Math.random() < 0.12) {
+    const it = makeItem(B.st, e.boss ? 'rare' : 'common');
+    S.bag.push(it); B.loot.items.push(it);
+    log(`${KIND[it.kind].icon} ${it.name}을(를) 얻었다`);
+  }
+  // 물약
+  if (Math.random() < (e.boss ? 1 : 0.2)) { S.potions++; B.loot.potions++; }
+
+  setTimeout(() => {
+    if (B.wave < B.waves) { B.wave++; nextEnemy(); }
+    else clearStage();
+  }, 700);
+}
+
+function gainExp(n) {
+  S.exp += n;
+  while (S.exp >= needExp(S.lv)) {
+    S.exp -= needExp(S.lv); S.lv++;
+    S.hp = maxHp();
+    log(`🎉 레벨 업! Lv ${S.lv}`);
+  }
+}
+
+/* 스테이지 클리어 → 랭킹 기록 → 저장 */
+function clearStage() {
+  if (B.practice) return clearPractice();
+  const st = S.stage;
+  const score = st * 100 + Math.max(0, 60 - B.turns) * 3 + (B.taken === 0 ? 50 : 0) + (B.boss ? 100 : 0);
+  const entry = { name: S.name, stage: st, turns: B.turns, taken: B.taken, lv: S.lv, score, at: Date.now() };
+  let list = Store.loadRanking();
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score || a.at - b.at);
+  list = list.slice(0, 50);
+  Store.saveRanking(list);
+  lastRankAt = entry.at;
+  const place = list.findIndex(x => x.at === entry.at) + 1;
+
+  S.stats.bestStage = Math.max(S.stats.bestStage, st);
+  S.stage++;
+  S.hp = maxHp();
+  save();
+
+  const L = B.loot;
+  const lines = [
+    `💰 ${L.gold}G · 경험치 ${L.exp}`,
+    L.potions ? `🧪 물약 ${L.potions}개` : '',
+    ...L.items.map(it => `<span class="${RARITY[it.rarity].cls}">${KIND[it.kind].icon} [${RARITY[it.rarity].name}] ${esc(it.name)} · ${itemStat(it)}</span>`),
+    ...L.essences.map(k => `✨ ${essenceName(k)} (가방에서 섭취)`),
+  ].filter(Boolean).map(t => `<div>${t}</div>`).join('');
+  modal(`<h2>${B.boss ? '👑 보스 처치!' : '🏁 스테이지 클리어!'}</h2>
+    <p>스테이지 ${st} · ${B.turns}턴 · 받은 피해 ${B.taken}</p>
+    <p>점수 <b style="color:var(--gold)">${score}</b> · 이 기기 랭킹 ${place <= 10 ? place + '위' : '10위 밖'}</p>
+    <div class="loot">${lines}</div>
+    <p class="saved">💾 저장했어요</p>`,
+    [{ t: '다음 스테이지 ▶', cls: 'main', fn: () => { closeModal(); startStage(); } },
+     { t: '가방 보기', fn: () => { closeModal(); tab = 'bag'; startStage(); } }]);
+}
+
+/* 연습 끝 — 저장만 하고 스테이지는 그대로 */
+function clearPractice() {
+  S.hp = maxHp();
+  save();
+  const L = B.loot;
+  modal(`<h2>💪 힘 기르기 끝!</h2>
+    <p>💰 ${L.gold}G · 경험치 ${L.exp}${L.items.length ? ` · 장비 ${L.items.length}개` : ''}${L.essences.length ? ` · 정수 ${L.essences.length}개` : ''}</p>
+    <p class="saved">💾 저장했어요</p>`,
+    [{ t: `스테이지 ${S.stage} 도전 ▶`, cls: 'main', fn: () => { closeModal(); startStage(); } },
+     { t: '한 번 더 기르기', fn: () => { closeModal(); startStage(true); } }]);
+}
+
+/* 짐 */
+function lose() {
+  const lost = Math.floor(S.gold * 0.1);
+  S.gold -= lost;
+  save();
+  modal(`<h2>💀 쓰러졌다…</h2>
+    <p>스테이지 ${B.st}에서 쓰러졌어요.</p>
+    <p>돈을 ${lost}G 잃었어요. 이 스테이지 처음부터 다시 해요.</p>
+    <p class="note">스테이지 중간에 얻은 경험치·아이템은 그대로 남아요.</p>`,
+    [{ t: '다시 도전', cls: 'main', fn: () => { closeModal(); startStage(); } },
+     ...(S.stage > 1 ? [{ t: '이전 스테이지에서 힘 기르기', fn: () => { closeModal(); startStage(true); } }] : [])]);
+}
+
+/* =====================================================================
+   가방·장비·정수
+   ===================================================================== */
+function equip(id) {
+  const i = S.bag.findIndex(x => x.id === id); if (i < 0) return;
+  const it = S.bag[i], old = S.equip[it.kind];
+  const hpRate = S.hp / maxHp();
+  S.bag.splice(i, 1);
+  if (old) S.bag.push(old);
+  S.equip[it.kind] = it;
+  S.hp = Math.max(1, Math.round(maxHp() * hpRate));
+  save(); renderAll();
+}
+function unequip(kind) {
+  const it = S.equip[kind]; if (!it) return;
+  const hpRate = S.hp / maxHp();
+  S.equip[kind] = null; S.bag.push(it);
+  S.hp = Math.max(1, Math.round(maxHp() * hpRate));
+  save(); renderAll();
+}
+function sell(id) {
+  const i = S.bag.findIndex(x => x.id === id); if (i < 0) return;
+  S.gold += itemValue(S.bag[i]); S.bag.splice(i, 1);
+  save(); renderAll();
+}
+function eatEssence(k) {
+  if (!S.essences[k] || ab(k) >= MAX_AB) return;
+  S.essences[k]--; if (!S.essences[k]) delete S.essences[k];
+  const was = ab(k);
+  const hpRate = S.hp / maxHp();
+  S.abilities[k] = was + 1;
+  S.hp = Math.max(1, Math.round(maxHp() * hpRate));
+  save();
+  const E = ESSENCE[k];
+  modal(`<h2>${E.icon} ${was ? '능력 강화!' : '새 능력!'}</h2>
+    <p><b>${E.ab}</b> ${was ? `${was}단계 → ${was + 1}단계` : '을(를) 얻었다'}</p>
+    <p>${E.type === 'active' ? '🔹 스킬 · ' : '🔸 언제나 · '}${E.desc(was + 1)}</p>`,
+    [{ t: '좋아!', cls: 'main', fn: closeModal }]);
+  renderAll();
+}
+function sellEssence(k) {
+  if (!S.essences[k]) return;
+  S.essences[k]--; if (!S.essences[k]) delete S.essences[k];
+  S.gold += BOSSES[k] ? 100 : 25;
+  save(); renderAll();
+}
+
+/* =====================================================================
+   화면 그리기
+   ===================================================================== */
+function renderAll() { renderStatus(); renderBattle(); renderActions(); renderPanel(); }
+
+function bar(cls, cur, max, label) {
+  const w = max > 0 ? Math.max(0, Math.min(100, cur / max * 100)) : 0;
+  return `<div class="bar ${cls}"><i style="width:${w}%"></i><b>${label}</b></div>`;
+}
+
+function renderStatus() {
+  const mh = maxHp(), need = needExp(S.lv);
+  $('status').innerHTML = `
+    <div class="row"><span class="name">${esc(S.name)}</span><span class="lv">Lv ${S.lv}</span><span class="gold">💰 ${S.gold.toLocaleString()}G</span></div>
+    ${bar('hp', S.hp, mh, `HP ${S.hp} / ${mh}`)}
+    ${bar('exp', S.exp, need, `경험치 ${S.exp} / ${need}`)}
+    <div class="stats">
+      <div class="stat">공격<b>${atk()}</b></div><div class="stat">방어<b>${def()}</b></div>
+      <div class="stat">치명타<b>${Math.round(crit() * 100)}%</b></div><div class="stat">물약<b>${S.potions}</b></div>
+    </div>
+    <div class="saved">${lastSaved ? `💾 ${lastSaved.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 저장됨` : '💾 스테이지를 깨면 저장돼요'} · 최고 스테이지 ${S.stats.bestStage}</div>`;
+}
+
+function renderBattle() {
+  const e = B.enemy, rg = region(B.st);
+  $('stageTitle').innerHTML = `<span>${B.boss ? '<span class="boss-tag">BOSS</span>' : ''}${B.practice ? '💪 힘 기르기 · ' : ''}스테이지 ${B.st}</span>
+    <small>${rg.name} · ${B.boss ? '보스전' : `${B.wave} / ${B.waves}`} · ${B.turns}턴</small>`;
+  $('field').style.setProperty('--field', rg.field);
+
+  const w = S.equip.weapon ? `var(--${RARITY[S.equip.weapon.rarity].cls})` : '#888';
+  setUnit('playerUnit', SPR.player(w), `${esc(S.name)}${B.guard ? ' 🛡' : ''}${B.bone > 0 ? ' 🦴' : ''}`, '');
+  if (e) {
+    setUnit('enemyUnit', SPR[e.key](), `${e.enraged ? '🔥 ' : ''}${e.name}${e.stun ? ' <span class="stun">💫</span>' : ''}`,
+      bar('ehp', e.hp, e.maxHp, `${e.hp} / ${e.maxHp}`), e.boss);
+  }
+  let intent = '';
+  if (e && e.hp > 0 && e.stun) intent = `<span>💫 ${e.name} 기절 중</span>`;
+  else if (e && e.hp > 0 && e.charging) intent = `<span class="danger">⚠ 강공격 준비 중! 방어하세요</span>`;
+  else if (e && e.boss && e.hp > 0) {
+    const nx = e.pattern[e.step % e.pattern.length];
+    intent = `<span>다음 행동: ${{ attack: '공격', heal: '회복', charge: '힘 모으기', big: '강공격', multi: '연속 공격 3번' }[nx]}</span>`;
+  }
+  $('intent').innerHTML = intent;
+  $('log').innerHTML = B.log.map(t => `<li>${t}</li>`).join('');
+}
+/* 그림은 바뀔 때만 다시 그린다 (흔들림 효과가 끊기지 않게) */
+function setUnit(id, svg, name, hpbar, boss) {
+  const u = $(id);
+  const key = svg.length + ':' + svg.slice(0, 120) + (boss ? 'b' : '');
+  if (u.dataset.k !== key) {
+    u.dataset.k = key;
+    u.innerHTML = `<div class="spr${boss ? ' boss' : ''}">${svg}</div><div class="tag"><span class="nm"></span><div class="hb"></div></div>`;
+  }
+  u.querySelector('.nm').innerHTML = name;
+  u.querySelector('.hb').innerHTML = hpbar;
+}
+
+function renderActions() {
+  const off = busy || !B.enemy || B.enemy.hp <= 0 ? 'disabled' : '';
+  let h = `<button class="btn main" ${off} onclick="act('attack')">⚔ 공격<small>공격력 ${atk()}</small></button>
+    <button class="btn" ${off} onclick="act('guard')">🛡 방어<small>피해 -60%</small></button>
+    <button class="btn gold" ${off || (S.potions ? '' : 'disabled')} onclick="act('potion')">🧪 물약 ${S.potions}<small>HP 40% 회복</small></button>`;
+  for (const k of Object.keys(S.abilities)) {
+    const E = ESSENCE[k]; if (E.type !== 'active') continue;
+    const cd = B.cd[k] || 0;
+    h += `<button class="btn skill" ${off || (cd ? 'disabled' : '')} onclick="act('skill','${k}')">${E.icon} ${E.ab}<small>${cd ? `${cd}턴 남음` : `${ab(k)}단계 · 쿨 ${E.cd}`}</small></button>`;
+  }
+  $('actions').innerHTML = h;
+}
+
+function renderPanel() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'bag') $('panel').innerHTML = bagHTML();
+  if (tab === 'abil') $('panel').innerHTML = abilHTML();
+  if (tab === 'rank') $('panel').innerHTML = rankHTML();
+}
+
+function diffText(it) {
+  const cur = S.equip[it.kind];
+  const k = it.kind === 'weapon' ? 'atk' : it.kind === 'armor' ? 'def' : 'hp';
+  const d = (it[k] || 0) - (cur ? cur[k] || 0 : 0);
+  if (d > 0) return `<span class="up">▲${d}</span>`;
+  if (d < 0) return `<span class="down">▼${-d}</span>`;
+  return '<span>=</span>';
+}
+
+function bagHTML() {
+  let h = '<h3>장비 칸</h3><div class="slots">';
+  for (const k of ['weapon', 'armor', 'ring']) {
+    const it = S.equip[k];
+    h += it
+      ? `<div class="slot ${RARITY[it.rarity].cls}"><span class="ic">${KIND[k].icon}</span><b>${esc(it.name)}</b><br><span class="k">${itemStat(it)}</span>
+         ${k !== 'weapon' ? `<br><button class="btn small" onclick="unequip('${k}')">빼기</button>` : ''}</div>`
+      : `<div class="slot"><span class="ic" style="opacity:.3">${KIND[k].icon}</span><span class="k">${KIND[k].name} 없음</span></div>`;
+  }
+  h += '</div>';
+
+  const ess = Object.keys(S.essences);
+  h += `<h3>정수 (${ess.reduce((a, k) => a + S.essences[k], 0)})</h3>`;
+  h += ess.length ? '<div class="items">' + ess.map(k => {
+    const E = ESSENCE[k], l = ab(k), full = l >= MAX_AB;
+    return `<div class="item r-epic"><span class="ic">${E.icon}</span>
+      <div class="txt"><b>${essenceName(k)} ×${S.essences[k]}</b>${full ? '능력이 이미 최고 단계' : `섭취하면 「${E.ab}」 ${l ? `${l}→${l + 1}단계` : '획득'}`}</div>
+      <div class="btns"><button class="btn small skill" ${full ? 'disabled' : ''} onclick="eatEssence('${k}')">섭취</button>
+      <button class="btn small" onclick="sellEssence('${k}')">팔기</button></div></div>`;
+  }).join('') + '</div>' : '<div class="empty">몬스터를 잡으면 가끔 정수가 떨어져요</div>';
+
+  h += `<h3>장비 (${S.bag.length})</h3>`;
+  const bag = S.bag.slice().sort((a, b) => Object.keys(RARITY).indexOf(b.rarity) - Object.keys(RARITY).indexOf(a.rarity));
+  h += bag.length ? '<div class="items">' + bag.map(it => `<div class="item ${RARITY[it.rarity].cls}">
+      <span class="ic">${KIND[it.kind].icon}</span>
+      <div class="txt"><b>${esc(it.name)}</b>[${RARITY[it.rarity].name}] ${itemStat(it)} ${diffText(it)}</div>
+      <div class="btns"><button class="btn small" onclick="equip('${it.id}')">끼우기</button>
+      <button class="btn small" onclick="sell('${it.id}')">${itemValue(it)}G</button></div></div>`).join('') + '</div>'
+    : '<div class="empty">아직 얻은 장비가 없어요</div>';
+  return h;
+}
+
+function abilHTML() {
+  const ks = Object.keys(S.abilities);
+  let h = '<h3>내 능력</h3>';
+  h += ks.length ? '<div class="items">' + ks.map(k => {
+    const E = ESSENCE[k], l = ab(k);
+    return `<div class="item r-legend"><span class="ic">${E.icon}</span><div class="txt"><b>${E.ab} <span class="pips">${'★'.repeat(l)}${'☆'.repeat(MAX_AB - l)}</span></b>
+      ${E.type === 'active' ? `스킬 · 쿨 ${E.cd}턴 · ` : '언제나 · '}${E.desc(l)}</div></div>`;
+  }).join('') + '</div>' : '<div class="empty">아직 능력이 없어요. 정수를 섭취해 보세요!</div>';
+  h += '<h3>정수 도감</h3><div class="items">' + Object.keys(ESSENCE).map(k => {
+    const E = ESSENCE[k], known = ab(k) || S.essences[k];
+    return `<div class="item" style="opacity:${known ? 1 : .55}"><span class="ic">${known ? E.icon : '❔'}</span>
+      <div class="txt"><b>${essenceName(k)}${BOSSES[k] ? ' (보스)' : ''}</b>${known ? `${E.ab} · ${E.desc(1)}` : (BOSSES[k] ? '보스를 잡으면 꼭 나와요' : '잡으면 가끔 나와요')}</div></div>`;
+  }).join('') + '</div>';
+  return h;
+}
+
+function rankHTML() {
+  const list = Store.loadRanking().slice(0, 10);
+  let h = '<h3>🏆 이 기기 랭킹 (상위 10)</h3>';
+  if (!list.length) return h + '<div class="empty">스테이지를 깨면 기록이 올라가요</div>';
+  h += `<table class="rank"><tr><th>순위</th><th>이름</th><th>스테이지</th><th>턴</th><th>점수</th></tr>` +
+    list.map((r, i) => `<tr class="${r.at === lastRankAt ? 'new' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td>
+      <td class="nm">${esc(r.name)} <small style="color:var(--soft)">Lv${r.lv}</small></td><td>${r.stage}</td><td>${r.turns}</td><td><b>${r.score}</b></td></tr>`).join('') + '</table>';
+  h += `<p class="note">점수 = 스테이지×100 + 빨리 깬 보너스 + 피해 없이 깬 보너스 + 보스 보너스<br>지금은 이 기기 안의 기록만 보여요. 로그인을 붙이면 모두의 랭킹으로 바꿀 수 있어요.</p>`;
+  return h;
+}
+
+/* ---------- 효과 ---------- */
+function anim(sel, cls) {
+  const el = document.querySelector(sel); if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  if (cls !== 'die') setTimeout(() => el.classList.remove(cls), 500);
+}
+function floatText(text, who, cls) {
+  const f = $('field'), u = $(who === 'enemy' ? 'enemyUnit' : 'playerUnit');
+  if (!f || !u) return;
+  const s = document.createElement('div');
+  s.className = 'float ' + (cls || '');
+  s.textContent = text;
+  const fr = f.getBoundingClientRect(), ur = u.getBoundingClientRect();
+  s.style.left = (ur.left - fr.left + ur.width / 2 + rnd(-20, 20)) + 'px';
+  s.style.top = (ur.top - fr.top + rnd(10, 40)) + 'px';
+  f.appendChild(s);
+  setTimeout(() => s.remove(), 900);
+}
+
+/* ---------- 창 ---------- */
+function modal(html, buttons) {
+  $('modalBox').innerHTML = html + '<div class="mbtns"></div>';
+  const wrap = $('modalBox').querySelector('.mbtns');
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn ' + (b.cls || ''); el.type = 'button'; el.textContent = b.t; el.onclick = b.fn;
+    wrap.appendChild(el);
+  });
+  $('modal').classList.add('on');
+}
+function closeModal() { $('modal').classList.remove('on'); }
+
+/* =====================================================================
+   시작
+   ===================================================================== */
+function askName() {
+  modal(`<h2>⚔ 정수의 탑</h2>
+    <p>몬스터를 쓰러뜨리고 정수를 모아 강해지세요.<br>스테이지를 깰 때마다 이 기기에 저장돼요.</p>
+    <p>캐릭터 이름 (별명으로 지어 주세요)</p>
+    <input id="nameIn" maxlength="10" placeholder="예: 칼의 용사" autocomplete="off">`,
+    [{ t: '시작하기', cls: 'main', fn: () => {
+      const v = ($('nameIn').value || '').trim() || '이름 없는 용사';
+      S = newState(v.slice(0, 10)); save(); closeModal(); startStage();
+    } }]);
+  setTimeout(() => $('nameIn') && $('nameIn').focus(), 50);
+}
+
+function boot() {
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderPanel(); });
+  $('resetBtn').onclick = () => modal(`<h2>처음부터 다시?</h2><p>캐릭터·돈·장비·능력이 모두 사라져요.<br>랭킹 기록은 남아요.</p>`,
+    [{ t: '처음부터', cls: 'main', fn: () => { Store.clearGame(); closeModal(); askName(); } }, { t: '취소', fn: closeModal }]);
+
+  const saved = Store.loadGame();
+  if (saved && saved.v === 1 && saved.name) {
+    S = saved;
+    startStage();
+  } else {
+    // 빈 화면이 보이지 않게 임시 캐릭터로 그려 둔다
+    S = newState('...'); startStage(); busy = true; renderActions();
+    askName();
+  }
+}
+boot();
+</script>
+</body>
+</html>
