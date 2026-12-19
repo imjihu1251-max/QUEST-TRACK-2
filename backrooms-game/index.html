@@ -50,6 +50,9 @@ h2{margin:0 0 12px;color:#ffe98a}
 #banner{position:absolute;top:30%;left:0;right:0;text-align:center;font-size:40px;font-weight:900;color:#ff5a4a;text-shadow:0 0 20px #000,0 0 30px #f00;opacity:0;transition:opacity .4s}
 #lockTip{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:#000c;padding:10px 18px;border-radius:10px;font-size:16px}
 #hitFlash{position:absolute;inset:0;background:#f00;opacity:0;transition:opacity .5s}
+#skill{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:#000b;padding:8px 16px;border-radius:10px;font-size:16px}
+#skill.ready{border:2px solid #9cff8a}
+#salPrompt{position:absolute;top:40%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:900;color:#fff;background:#1a4a8cdd;padding:12px 26px;border-radius:14px;animation:wb .3s infinite alternate}
 #spec{position:absolute;top:110px;left:50%;transform:translateX(-50%);background:#400c;padding:8px 16px;border-radius:10px}
 /* intro */
 #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
@@ -82,7 +85,8 @@ h2{margin:0 0 12px;color:#ffe98a}
     <b>술래</b> 1명 · 손전등과 무한 총. <b>15초 남기 전</b>에 AI를 쏘면 <b>목숨 -1</b>. 15초가 남으면 마음껏 쏴도 돼요.<br>
     <b>시민</b> · AI 사이에 섞인 진짜 사람. AI처럼 천천히 걸어 다니며 들키지 마세요.<br>
     시작할 때 <b>벌칙 카드</b>(춤추기·빛나기·방귀·딸꾹질·노래·무지개)를 한 장 뽑아요. 참을성 막대가 꽉 차면 크게 터져 버리니, <b>E 를 꾹</b> 눌러 몰래 조금씩 해소하세요.<br>
-    <b>조작</b> WASD 이동 · 마우스 시점 · 술래: 클릭 사격 · 시민: E 해소, 마지막 15초엔 Shift 달리기
+    <b>경례 스킬</b> · 술래가 Q(또는 우클릭)를 누르면 14m 안의 AI가 모두 술래를 보고 경례해요 (15초마다). 시민은 직접 Q 로 경례해야 들키지 않아요!<br>
+    <b>조작</b> WASD 이동 · 마우스 시점 · 술래: 클릭 사격, Shift 달리기, Q 경례 명령 · 시민: E 해소, Q 경례, 마지막 15초엔 Shift 달리기
   </div>
 </div></div>
 
@@ -91,6 +95,7 @@ h2{margin:0 0 12px;color:#ffe98a}
   <div id="codeRow" class="row">방 코드 <span id="roomCode">----</span> <span style="font-size:13px;color:#b9ad7a">친구들에게 알려 주세요</span></div>
   <ul id="plist"></ul>
   <div id="hostSet">
+    <div class="row"><label>맵</label><select id="setMap"><option value="random">🎲 무작위</option><option value="basic" selected>🟨 베이직 (노란 방)</option><option value="pool">🏊 수영장</option><option value="hotel">🏨 호텔</option><option value="parking">🅿️ 지하 주차장</option></select></div>
     <div class="row"><label>술래</label><select id="setSeeker"></select></div>
     <div class="row"><label>AI 수</label><select id="setAi"><option>20</option><option selected>30</option><option>40</option></select></div>
     <div class="row"><label>시간</label><select id="setTime"><option value="90">1분 30초</option><option value="120" selected>2분</option><option value="180">3분</option></select></div>
@@ -110,6 +115,8 @@ h2{margin:0 0 12px;color:#ffe98a}
   <div id="feed"></div>
   <div id="urge" class="hidden"><div id="urgeTxt"></div><div id="urgeBar"><div id="urgeFill"></div></div></div>
   <div id="cross" class="hidden"></div>
+  <div id="skill" class="hidden"></div>
+  <div id="salPrompt" class="hidden">✋ 경례 명령! <b>Q</b> 를 눌러 경례하세요</div>
   <div id="spec" class="hidden">탈락했어요 · 술래의 눈으로 관전 중</div>
   <div id="banner"></div>
   <div id="lockTip">화면을 클릭하면 조작이 시작돼요</div>
@@ -138,6 +145,7 @@ const $ = id => document.getElementById(id);
 
 // ───────── 기본 값 ─────────
 const N = 18, CS = 3, WH = 3, WT = 0.12;           // 칸 수, 칸 크기(m), 벽 높이, 벽 두께 절반
+const SAL_CD = 15, SAL_R = 14, SAL_T = 2.5, SEEK_RUN = 4.6;
 const WALK = 1.4, RUN = 3.2, SEEK_SPD = 2.8, TURN = 5, HUNT_T = 15, INTRO_T = 7, R_CHAR = 0.33;
 const PREFIX = 'qt2-backrooms-v1-';
 const CARDS = [
@@ -161,45 +169,130 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const cleanName = s => (String(s || '').replace(/[<>&"']/g, '').trim().slice(0, 10)) || '이름없음';
 const esc = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ───────── 지도 만들기 (같은 seed 면 모두 같은 지도) ─────────
-function genMap(seed) {
+const DX = [1, -1, 0, 0], DZ = [0, 0, 1, -1];
+// ───────── 맵 종류 ─────────
+const THEMES = {
+  basic:   { name: '베이직',     icon: '🟨', lamp: [1, 0.94, 0.72], fog: [0.045, 0.04, 0.018], amb: 0.05,  probs: [0.52, 0.8],  lightOn: [1, 0.98, 0.86], lightOff: [0.2, 0.19, 0.15] },
+  pool:    { name: '수영장',     icon: '🏊', lamp: [0.85, 0.97, 1.05], fog: [0.03, 0.05, 0.06], amb: 0.07, probs: [0.72, 0.86], lightOn: [0.92, 1, 1], lightOff: [0.18, 0.22, 0.24] },
+  hotel:   { name: '호텔',       icon: '🏨', lamp: [1, 0.78, 0.5], fog: [0.03, 0.014, 0.008], amb: 0.04,   probs: [0.45, 0.8],  lightOn: [1, 0.85, 0.55], lightOff: [0.22, 0.16, 0.1] },
+  parking: { name: '지하 주차장', icon: '🅿️', lamp: [0.82, 0.95, 0.8], fog: [0.02, 0.025, 0.02], amb: 0.035, probs: [0.45, 0.78], lightOn: [0.85, 1, 0.85], lightOff: [0.16, 0.18, 0.16] },
+};
+const THEME_IDS = Object.keys(THEMES);
+
+// ───────── 지도 만들기 (같은 seed·같은 맵이면 모두 같은 지도) ─────────
+function genMap(seed, theme = 'basic') {
+  if (!THEMES[theme]) theme = 'basic';
   const r = mulberry(seed);
   const V = [...Array(N + 1)].map(() => new Uint8Array(N));   // V[i][z] : x = i*CS 선 위의 벽
   const Hz = [...Array(N)].map(() => new Uint8Array(N + 1));  // Hz[x][j] : z = j*CS 선 위의 벽
   for (let z = 0; z < N; z++) { V[0][z] = 1; V[N][z] = 1; }
   for (let x = 0; x < N; x++) { Hz[x][0] = 1; Hz[x][N] = 1; }
-  const room = new Int16Array(N * N);
+  const room = new Int16Array(N * N).fill(-1);
   const rooms = [];
-  function leaf(x0, z0, w, h) {
-    const id = rooms.length; rooms.push({ x0, z0, w, h });
-    for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + h; z++) room[z * N + x] = id;
-  }
-  function div(x0, z0, w, h) {
-    if (w * h <= 6 || (w <= 5 && h <= 5 && r() < 0.4)) { leaf(x0, z0, w, h); return; }
-    let vert = w > h ? true : h > w ? false : r() < 0.5;
-    if (vert && w < 2) vert = false; if (!vert && h < 2) vert = true;
-    const gaps = (vert ? h : w) >= 6 ? 2 : 1;
-    if (vert) {
-      const wx = x0 + 1 + Math.floor(r() * (w - 1));
-      for (let z = z0; z < z0 + h; z++) V[wx][z] = 1;
-      for (let g = 0; g < gaps; g++) { const gz = z0 + Math.floor(r() * h); V[wx][gz] = 0; if (r() < 0.5 && gz + 1 < z0 + h) V[wx][gz + 1] = 0; }
-      div(x0, z0, wx - x0, h); div(wx, z0, x0 + w - wx, h);
-    } else {
-      const wz = z0 + 1 + Math.floor(r() * (h - 1));
-      for (let x = x0; x < x0 + w; x++) Hz[x][wz] = 1;
-      for (let g = 0; g < gaps; g++) { const gx = x0 + Math.floor(r() * w); Hz[gx][wz] = 0; if (r() < 0.5 && gx + 1 < x0 + w) Hz[gx + 1][wz] = 0; }
-      div(x0, z0, w, wz - z0); div(x0, wz, w, z0 + h - wz);
+  const floorKind = new Uint8Array(N * N);     // 0 보통, 1 물, 2 대리석
+  const pil = new Set();                       // 기둥 (격자 교차점 i*100+j)
+  const deco = [];                             // 꾸미기 (문 등)
+  const addRoom = (cells, extra = {}) => { const id = rooms.length; rooms.push({ cells, ...extra }); for (const c of cells) room[c] = id; return id; };
+  const setEdge = (x, z, d, v) => { if (d === 0) V[x + 1][z] = v; else if (d === 1) V[x][z] = v; else if (d === 2) Hz[x][z + 1] = v; else Hz[x][z] = v; };
+  const inside = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
+
+  if (theme === 'hotel') {
+    for (let i = 1; i < N; i++) for (let z = 0; z < N; z++) V[i][z] = 1;
+    for (let x = 0; x < N; x++) for (let j = 1; j < N; j++) Hz[x][j] = 1;
+    const kind = new Int8Array(N * N);
+    for (const z of [2, 8, 14]) for (let x = 0; x < N; x++) kind[z * N + x] = 1;
+    for (const x of [1, 9, 16]) for (let z = 0; z < N; z++) kind[z * N + x] = 1;
+    for (let x = 4; x <= 7; x++) for (let z = 9; z <= 13; z++) { kind[z * N + x] = 2; floorKind[z * N + x] = 2; }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) for (const d of [0, 2]) {
+      const nx = x + DX[d], nz = z + DZ[d];
+      if (inside(nx, nz) && kind[z * N + x] && kind[nz * N + nx]) setEdge(x, z, d, 0);
     }
+    const lobby = []; const chunks = new Map();
+    for (let c = 0; c < N * N; c++) {
+      if (kind[c] === 2) lobby.push(c);
+      else if (kind[c] === 1) { const k = Math.floor((c % N) / 4) + ',' + Math.floor(Math.floor(c / N) / 4); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(c); }
+    }
+    addRoom(lobby, { forceOn: true, lobby: true });
+    for (const cells of chunks.values()) addRoom(cells, { corridor: true });
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      if (kind[z * N + x] || room[z * N + x] >= 0) continue;
+      let w = 1, h = 1;
+      const free = (xx, zz) => inside(xx, zz) && !kind[zz * N + xx] && room[zz * N + xx] < 0;
+      if (free(x + 1, z)) w = 2;
+      if (free(x, z + 1) && (w === 1 || free(x + 1, z + 1))) h = 2;
+      const cells = [];
+      for (let xx = x; xx < x + w; xx++) for (let zz = z; zz < z + h; zz++) cells.push(zz * N + xx);
+      if (w === 2) for (let zz = z; zz < z + h; zz++) setEdge(x, zz, 0, 0);
+      if (h === 2) for (let xx = x; xx < x + w; xx++) setEdge(xx, z, 2, 0);
+      addRoom(cells);
+      const doors = [];
+      for (const c of cells) { const cx = c % N, cz = (c / N) | 0; for (let d = 0; d < 4; d++) { const nx = cx + DX[d], nz = cz + DZ[d]; if (inside(nx, nz) && kind[nz * N + nx]) doors.push([cx, cz, d]); } }
+      if (doors.length) { const dr = doors[Math.floor(r() * doors.length)]; setEdge(dr[0], dr[1], dr[2], 0); }
+      // 복도 쪽 닫힌 벽에는 가짜 문을 붙임
+      for (const [cx, cz, d] of doors) if (r() < 0.55) deco.push({ type: 'door', x: cx, z: cz, d });
+    }
+  } else if (theme === 'parking') {
+    for (let k = 0; k < 5; k++) {
+      const len = 3 + Math.floor(r() * 6);
+      if (r() < 0.5) { const i = 2 + Math.floor(r() * (N - 4)), z0 = Math.floor(r() * (N - len)); for (let z = z0; z < z0 + len; z++) V[i][z] = 1; }
+      else { const j = 2 + Math.floor(r() * (N - 4)), x0 = Math.floor(r() * (N - len)); for (let x = x0; x < x0 + len; x++) Hz[x][j] = 1; }
+    }
+    for (let i = 2; i < N - 1; i += 2) for (let j = 2; j < N - 1; j += 2) pil.add(i * 100 + j);
+    for (let zx = 0; zx < N; zx += 3) for (let zz = 0; zz < N; zz += 3) {
+      const cells = []; for (let x = zx; x < Math.min(N, zx + 3); x++) for (let z = zz; z < Math.min(N, zz + 3); z++) cells.push(z * N + x);
+      addRoom(cells);
+    }
+  } else {
+    const pool = theme === 'pool';
+    function div(x0, z0, w, h) {
+      const leafSize = pool ? 12 : 6;
+      if (w * h <= leafSize || (w <= (pool ? 7 : 5) && h <= (pool ? 7 : 5) && r() < (pool ? 0.55 : 0.4))) {
+        const cells = []; for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + h; z++) cells.push(z * N + x);
+        const id = addRoom(cells);
+        if (pool && w >= 3 && h >= 3 && r() < 0.6) for (let x = x0 + 1; x < x0 + w - 1; x++) for (let z = z0 + 1; z < z0 + h - 1; z++) floorKind[z * N + x] = 1;
+        else if (pool && w >= 2 && h >= 2 && r() < 0.3) for (const c of cells) floorKind[c] = 1;
+        return;
+      }
+      let vert = w > h ? true : h > w ? false : r() < 0.5;
+      if (vert && w < 2) vert = false; if (!vert && h < 2) vert = true;
+      const gaps = (vert ? h : w) >= 6 ? 2 : 1;
+      if (vert) {
+        const wx = x0 + 1 + Math.floor(r() * (w - 1));
+        for (let z = z0; z < z0 + h; z++) V[wx][z] = 1;
+        for (let g = 0; g < gaps; g++) { const gz = z0 + Math.floor(r() * h); V[wx][gz] = 0; if (r() < 0.5 && gz + 1 < z0 + h) V[wx][gz + 1] = 0; }
+        div(x0, z0, wx - x0, h); div(wx, z0, x0 + w - wx, h);
+      } else {
+        const wz = z0 + 1 + Math.floor(r() * (h - 1));
+        for (let x = x0; x < x0 + w; x++) Hz[x][wz] = 1;
+        for (let g = 0; g < gaps; g++) { const gx = x0 + Math.floor(r() * w); Hz[gx][wz] = 0; if (r() < 0.5 && gx + 1 < x0 + w) Hz[gx + 1][wz] = 0; }
+        div(x0, z0, w, wz - z0); div(x0, wz, w, z0 + h - wz);
+      }
+    }
+    div(0, 0, N, N);
+    for (let i = 1; i < N; i++) for (let z = 0; z < N; z++) if (V[i][z] && r() < 0.13) V[i][z] = 0;
+    for (let x = 0; x < N; x++) for (let j = 1; j < N; j++) if (Hz[x][j] && r() < 0.13) Hz[x][j] = 0;
   }
-  div(0, 0, N, N);
-  for (let i = 1; i < N; i++) for (let z = 0; z < N; z++) if (V[i][z] && r() < 0.13) V[i][z] = 0;
-  for (let x = 0; x < N; x++) for (let j = 1; j < N; j++) if (Hz[x][j] && r() < 0.13) Hz[x][j] = 0;
-  for (const rm of rooms) { const v = r(); rm.state = v < 0.52 ? 0 : v < 0.8 ? 1 : 2; rm.bright = 0.82 + r() * 0.2; }
+  // 모든 칸이 이어지게 (막힌 곳이 있으면 벽을 하나씩 뚫음)
+  const open = (x, z, d) => { if (d === 0) return x + 1 < N && !V[x + 1][z]; if (d === 1) return x > 0 && !V[x][z]; if (d === 2) return z + 1 < N && !Hz[x][z + 1]; return z > 0 && !Hz[x][z]; };
+  for (let guard = 0; guard < N * N; guard++) {
+    const seen = new Uint8Array(N * N), q = [Math.floor(N / 2) * N + Math.floor(N / 2)]; seen[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) { const c = q[qi], x = c % N, z = (c / N) | 0; for (let d = 0; d < 4; d++) if (open(x, z, d)) { const n = (z + DZ[d]) * N + x + DX[d]; if (!seen[n]) { seen[n] = 1; q.push(n); } } }
+    if (q.length === N * N) break;
+    const cand = [];
+    for (let c = 0; c < N * N; c++) if (!seen[c]) { const x = c % N, z = (c / N) | 0; for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (inside(nx, nz) && seen[nz * N + nx]) cand.push([x, z, d]); } }
+    const k = cand[Math.floor(r() * cand.length)]; setEdge(k[0], k[1], k[2], 0);
+  }
+  const T = THEMES[theme];
+  for (const rm of rooms) { const v = r(); rm.state = rm.forceOn ? 0 : v < T.probs[0] ? 0 : v < T.probs[1] ? 1 : 2; rm.bright = rm.lobby ? 1.05 : 0.82 + r() * 0.2; }
   const walls = [];
   for (let i = 0; i <= N; i++) for (let z = 0; z < N; z++) if (V[i][z]) walls.push([i * CS - WT, i * CS + WT, z * CS - WT, (z + 1) * CS + WT]);
   for (let x = 0; x < N; x++) for (let j = 0; j <= N; j++) if (Hz[x][j]) walls.push([x * CS - WT, (x + 1) * CS + WT, j * CS - WT, j * CS + WT]);
-  return { V, Hz, room, rooms, walls, seed };
+  for (const k of pil) { const i = Math.floor(k / 100), j = k % 100; walls.push([i * CS - PIL, i * CS + PIL, j * CS - PIL, j * CS + PIL]); }
+  // 실제로 남은 벽 위의 문만 남김
+  const doors = deco.filter(d => !open(d.x, d.z, d.d));
+  return { V, Hz, room, rooms, walls, seed, theme, floorKind, pil, doors };
 }
+const PIL = 0.4;
 let MAP = null;
 const cellOf = v => clamp(Math.floor(v / CS), 0, N - 1);
 
@@ -209,7 +302,6 @@ function canGo(x, z, d) {
   if (d === 2) return z + 1 < N && !MAP.Hz[x][z + 1];
   return z > 0 && !MAP.Hz[x][z];
 }
-const DX = [1, -1, 0, 0], DZ = [0, 0, 1, -1];
 
 // 원(캐릭터)이 벽을 뚫지 않게 밀어내기
 function collide(p, r) {
@@ -228,8 +320,10 @@ function collide(p, r) {
     if (i >= 0 && i <= N && z >= 0 && z < N && MAP.V[i][z]) test(i * CS - WT, i * CS + WT, z * CS - WT, (z + 1) * CS + WT);
   for (let x = cx - 1; x <= cx + 1; x++) for (let j = cz - 1; j <= cz + 2; j++)
     if (x >= 0 && x < N && j >= 0 && j <= N && MAP.Hz[x][j]) test(x * CS - WT, (x + 1) * CS + WT, j * CS - WT, j * CS + WT);
+  if (MAP.pil.size) for (let i = cx; i <= cx + 1; i++) for (let j = cz; j <= cz + 1; j++) if (MAP.pil.has(i * 100 + j)) test(i * CS - PIL, i * CS + PIL, j * CS - PIL, j * CS + PIL);
   p.x = clamp(p.x, 0.3, N * CS - 0.3); p.z = clamp(p.z, 0.3, N * CS - 0.3);
 }
+const spdAt = (x, z) => MAP.floorKind[cellOf(z) * N + cellOf(x)] === 1 ? 0.6 : 1;   // 물속에선 느릿느릿
 
 // 2D 광선이 벽에 닿는 거리 (p = o + t*d)
 function rayWalls(ox, oz, dx, dz) {
@@ -265,7 +359,7 @@ function canvasTex(w, h, draw, repeat = true) {
   t.anisotropy = 4; return t;
 }
 function noise(g, w, h, n, col) { for (let i = 0; i < n; i++) { g.fillStyle = col(); g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } }
-const wallTex = canvasTex(256, 256, (g, w, h) => {
+const mkWallTex = () => canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#d9c77c'; g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(140,118,40,.22)'; g.fillRect(x, 0, 4, h); g.fillStyle = 'rgba(255,245,190,.18)'; g.fillRect(x + 14, 0, 2, h); }
   for (let y = 8; y < h; y += 24) for (let x = 16; x < w; x += 32) { g.fillStyle = 'rgba(150,125,45,.25)'; g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y); g.fill(); }
@@ -273,16 +367,81 @@ const wallTex = canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 4; i++) { const x = R() * w, y = h * .55 + R() * h * .4, rad = 20 + R() * 50; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(110,85,25,.28)'); gr.addColorStop(1, 'rgba(110,85,25,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   g.fillStyle = '#7d6c38'; g.fillRect(0, h - 10, w, 10);
 });
-const carpetTex = canvasTex(256, 256, (g, w, h) => {
+const mkCarpetTex = () => canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#9e8c57'; g.fillRect(0, 0, w, h);
   noise(g, w, h, 14000, () => `rgba(${R() < .5 ? '70,58,25' : '200,185,130'},${.08 + R() * .12})`);
   for (let i = 0; i < 6; i++) { const x = R() * w, y = R() * h, rad = 15 + R() * 40; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(80,65,25,.25)'); gr.addColorStop(1, 'rgba(80,65,25,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 });
-const ceilTex = canvasTex(256, 256, (g, w, h) => {
+const mkCeilTex = () => canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#d4cdaf'; g.fillRect(0, 0, w, h);
   noise(g, w, h, 6000, () => `rgba(120,110,80,${.06 + R() * .1})`);
   g.fillStyle = '#958f74'; for (let i = 0; i <= w; i += 128) { g.fillRect(i - 2, 0, 4, h); g.fillRect(0, i - 2, w, 4); }
 });
+function stains(g, w, h, n, col, y0 = 0) { for (let i = 0; i < n; i++) { const x = R() * w, y = y0 * h + R() * h * (1 - y0), rad = 15 + R() * 45; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } }
+const mkTileTex = (base, grout, n, band) => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = grout; g.fillRect(0, 0, w, h);
+  const s = w / n;
+  for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) { const v = 0.94 + R() * 0.06; g.fillStyle = base; g.globalAlpha = v; g.fillRect(x * s + 1.5, y * s + 1.5, s - 3, s - 3); }
+  g.globalAlpha = 1;
+  if (band) { g.fillStyle = band; g.fillRect(0, h - s * 2 + 1.5, w, s - 3); }
+  noise(g, w, h, 1500, () => `rgba(120,140,140,${.03 + R() * .05})`);
+});
+const mkWaterTex = () => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#3fa8d8'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(200,250,255,.45)'; g.lineWidth = 2;
+  for (let i = 0; i < 40; i++) { g.beginPath(); const x = R() * w, y = R() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) g.quadraticCurveTo(x + (R() - .5) * 60, y + (R() - .5) * 60, x + (R() - .5) * 70, y + (R() - .5) * 70); g.stroke(); }
+});
+const mkHotelWallTex = () => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#d6c29a'; g.fillRect(0, 0, w, h);
+  for (let y = 10; y < h * 0.62; y += 28) for (let x = 0; x < w; x += 32) { const ox = (y / 28 | 0) % 2 ? 16 : 0; g.fillStyle = 'rgba(150,110,60,.28)'; g.beginPath(); g.ellipse(x + ox, y, 5, 9, 0, 0, 6.3); g.fill(); }
+  noise(g, w, h, 3000, () => `rgba(110,80,40,${.04 + R() * .06})`);
+  g.fillStyle = '#4e2c18'; g.fillRect(0, h * 0.62, w, h * 0.38);
+  for (let x = 0; x < w; x += 64) { g.strokeStyle = 'rgba(30,15,5,.6)'; g.lineWidth = 3; g.strokeRect(x + 8, h * 0.68, 48, h * 0.26); }
+  g.fillStyle = '#c9a24a'; g.fillRect(0, h * 0.6, w, 6);
+});
+const mkRedCarpetTex = () => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#6e1418'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 9000, () => `rgba(${R() < .5 ? '40,5,5' : '150,40,40'},${.1 + R() * .12})`);
+  g.strokeStyle = 'rgba(210,170,70,.55)'; g.lineWidth = 3;
+  for (let x = 0; x <= w; x += 64) for (let y = 0; y <= h; y += 64) { g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x + 18, y); g.lineTo(x, y + 18); g.lineTo(x - 18, y); g.closePath(); g.stroke(); }
+  g.strokeRect(6, 6, w - 12, h - 12);
+});
+const mkMarbleTex = () => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#e9e4da'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(120,110,100,.35)';
+  for (let i = 0; i < 14; i++) { g.lineWidth = .5 + R() * 2; g.beginPath(); let x = R() * w, y = R() * h; g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (R() - .3) * 40; y += (R() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
+  g.fillStyle = 'rgba(90,80,70,.5)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
+});
+const mkPlasterTex = () => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d8ccb4'; g.fillRect(0, 0, w, h); noise(g, w, h, 6000, () => `rgba(120,100,70,${.04 + R() * .06})`); });
+const mkDoorTex = () => canvasTex(128, 256, (g, w, h) => {
+  g.fillStyle = '#5b3418'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 6) { g.fillStyle = `rgba(30,15,5,${.1 + R() * .15})`; g.fillRect(x, 0, 2, h); }
+  g.strokeStyle = 'rgba(20,10,0,.7)'; g.lineWidth = 4; g.strokeRect(14, 16, w - 28, 100); g.strokeRect(14, 136, w - 28, 104);
+  g.fillStyle = '#d9b44a'; g.beginPath(); g.arc(w - 22, 138, 7, 0, 6.3); g.fill();
+  g.fillStyle = '#d9b44a'; g.fillRect(w / 2 - 16, 26, 32, 14); g.fillStyle = '#3a2410'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText(String(100 + Math.floor(R() * 900)), w / 2, 37);
+}, false);
+const mkConcreteTex = (base, stripe) => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 12000, () => `rgba(${R() < .5 ? '40,40,40' : '190,190,185'},${.06 + R() * .1})`);
+  stains(g, w, h, 6, 'rgba(60,55,45,.25)', 0.3);
+  if (stripe) { for (let x = -h; x < w; x += 24) { g.fillStyle = (x / 24 | 0) % 2 ? '#d8b828' : '#222'; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 12, h); g.lineTo(x + 24, h - 22); g.lineTo(x + 12, h - 22); g.fill(); } }
+});
+const mkParkFloorTex = () => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#6b6b67'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 14000, () => `rgba(${R() < .5 ? '40,40,40' : '160,160,155'},${.06 + R() * .1})`);
+  stains(g, w, h, 5, 'rgba(30,30,25,.3)');
+  g.fillStyle = 'rgba(235,200,40,.85)'; g.fillRect(0, 0, 7, h); g.fillRect(0, h - 7, w * 0.6, 7);
+});
+const TEX = {};
+function themeTex(theme) {
+  if (TEX[theme]) return TEX[theme];
+  let t;
+  if (theme === 'pool') { const tile = mkTileTex('#eef5f4', '#9fc6c8', 8, '#2f8fb8'); t = { wall: tile, floor: mkTileTex('#e6f1f0', '#8ab8bb', 8), ceil: mkTileTex('#f2f6f4', '#b6cccc', 6), water: mkWaterTex(), floorScale: 3 }; }
+  else if (theme === 'hotel') t = { wall: mkHotelWallTex(), floor: mkRedCarpetTex(), ceil: mkPlasterTex(), alt: mkMarbleTex(), door: mkDoorTex(), floorScale: 3 };
+  else if (theme === 'parking') t = { wall: mkConcreteTex('#8b8b86', true), floor: mkParkFloorTex(), ceil: mkConcreteTex('#77776f'), floorScale: 3 };
+  else t = { wall: mkWallTex(), floor: mkCarpetTex(), ceil: mkCeilTex(), floorScale: 3 };
+  return TEX[theme] = t;
+}
 const softTex = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, false);
 const noteTex = canvasTex(64, 64, g => { g.fillStyle = '#fff'; g.font = 'bold 52px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♪', 32, 34); }, false);
 const hicTex = canvasTex(128, 64, g => { g.fillStyle = '#fff'; g.font = 'bold 44px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('힉!', 64, 34); }, false);
@@ -298,7 +457,7 @@ const U = {
   uLM: { value: lmTex }, uMapSize: { value: N * CS },
   uFlashPos: { value: new THREE.Vector3() }, uFlashDir: { value: new THREE.Vector3(0, 0, -1) }, uFlashOn: { value: 0 },
   uSelfPos: { value: new THREE.Vector3() }, uSelfOn: { value: 0 },
-  uFog: { value: new THREE.Color(0.045, 0.04, 0.018) }, uFogDen: { value: 0.04 }, uAmb: { value: 0.05 },
+  uFog: { value: new THREE.Color(0.045, 0.04, 0.018) }, uFogDen: { value: 0.04 }, uAmb: { value: 0.05 }, uLamp: { value: new THREE.Vector3(1, 0.94, 0.72) },
 };
 const VS = `varying vec3 vWp; varying vec3 vN; varying vec2 vUv;
 void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vWp = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * wp; }`;
@@ -306,7 +465,7 @@ const FS = `uniform vec3 uColor; uniform vec3 uEmissive; uniform sampler2D uMap;
 uniform sampler2D uLM; uniform float uMapSize;
 uniform vec3 uFlashPos; uniform vec3 uFlashDir; uniform float uFlashOn;
 uniform vec3 uSelfPos; uniform float uSelfOn;
-uniform vec3 uFog; uniform float uFogDen; uniform float uAmb;
+uniform vec3 uFog; uniform float uFogDen; uniform float uAmb; uniform vec3 uLamp; uniform float uAlpha;
 varying vec3 vWp; varying vec3 vN; varying vec2 vUv;
 void main(){
   vec3 N = normalize(vN);
@@ -315,7 +474,7 @@ void main(){
   if (uUseMap > 0.5) base *= texture2D(uMap, uv).rgb;
   float lm = texture2D(uLM, (vWp.xz + N.xz * 0.45) / uMapSize).r;
   float hf = 0.78 + 0.22 * clamp(vWp.y / 3.0, 0.0, 1.0);
-  vec3 light = vec3(uAmb) + vec3(1.0, 0.94, 0.72) * lm * hf;
+  vec3 light = vec3(uAmb) + uLamp * lm * hf;
   vec3 L = uFlashPos - vWp; float d = length(L); L /= max(d, 0.001);
   float spot = smoothstep(0.84, 0.965, dot(-L, uFlashDir)) * uFlashOn;
   light += vec3(1.0, 0.95, 0.82) * spot * (max(dot(N, L), 0.0) * 0.8 + 0.2) * 1.9 / (1.0 + 0.06 * d * d);
@@ -325,12 +484,12 @@ void main(){
   vec3 c = base * light + uEmissive;
   float dist = length(vWp - cameraPosition);
   c = mix(c, uFog, 1.0 - exp(-uFogDen * dist));
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, uAlpha);
 }`;
-function makeMat({ color = [1, 1, 1], map = null, worldUV = 0, uvScale = 3 } = {}) {
+function makeMat({ color = [1, 1, 1], map = null, worldUV = 0, uvScale = 3, alpha = 1 } = {}) {
   return new THREE.ShaderMaterial({
-    vertexShader: VS, fragmentShader: FS,
-    uniforms: { ...U, uColor: { value: new THREE.Vector3(...color) }, uEmissive: { value: new THREE.Vector3() }, uMap: { value: map }, uUseMap: { value: map ? 1 : 0 }, uWorldUV: { value: worldUV }, uUVScale: { value: uvScale } },
+    vertexShader: VS, fragmentShader: FS, transparent: alpha < 1, depthWrite: alpha >= 1,
+    uniforms: { ...U, uAlpha: { value: alpha }, uColor: { value: new THREE.Vector3(...color) }, uEmissive: { value: new THREE.Vector3() }, uMap: { value: map }, uUseMap: { value: map ? 1 : 0 }, uWorldUV: { value: worldUV }, uUVScale: { value: uvScale } },
   });
 }
 
@@ -344,25 +503,78 @@ function redrawLight() {
 
 // ───────── 세계 만들기 ─────────
 let WORLD = null;
+function cellPlanes(cells, y, down) {
+  const geos = [];
+  for (const c of cells) { const g = new THREE.PlaneGeometry(CS, CS); g.rotateX(down ? Math.PI / 2 : -Math.PI / 2); g.translate((c % N) * CS + CS / 2, y, ((c / N) | 0) * CS + CS / 2); geos.push(g); }
+  return geos.length ? mergeGeometries(geos) : null;
+}
 function buildWorld(map) {
   if (WORLD) { scene.remove(WORLD.group); WORLD.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   MAP = map;
+  const th = map.theme, T = THEMES[th], tx = themeTex(th);
+  U.uLamp.value.set(...T.lamp); U.uFog.value.setRGB(...T.fog); U.uAmb.value = T.amb; scene.background.setRGB(...T.fog);
   const group = new THREE.Group();
   const geos = [];
   for (const w of map.walls) { const g = new THREE.BoxGeometry(w[1] - w[0], WH, w[3] - w[2]); g.translate((w[0] + w[1]) / 2, WH / 2, (w[2] + w[3]) / 2); geos.push(g); }
-  group.add(new THREE.Mesh(mergeGeometries(geos), makeMat({ map: wallTex })));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(N * CS, N * CS), makeMat({ map: carpetTex, worldUV: 1, uvScale: 3 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(N * CS / 2, 0, N * CS / 2); group.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(N * CS, N * CS), makeMat({ map: ceilTex, worldUV: 1, uvScale: 3 }));
+  group.add(new THREE.Mesh(mergeGeometries(geos), makeMat({ map: tx.wall })));
+  // 바닥: 보통 / 물(수영장) / 대리석(호텔 로비)
+  const kinds = [[], [], []];
+  for (let c = 0; c < N * N; c++) kinds[map.floorKind[c]].push(c);
+  const fl = cellPlanes(kinds[0].concat(kinds[1]), 0, false);
+  if (fl) group.add(new THREE.Mesh(fl, makeMat({ map: tx.floor, worldUV: 1, uvScale: tx.floorScale, color: [1, 1, 1] })));
+  const mb = cellPlanes(kinds[2], 0.001, false);
+  if (mb) group.add(new THREE.Mesh(mb, makeMat({ map: tx.alt, worldUV: 1, uvScale: 1.5 })));
+  const wt = cellPlanes(kinds[1], 0.42, false);
+  if (wt) { const m = new THREE.Mesh(wt, makeMat({ map: tx.water, worldUV: 1, uvScale: 4, alpha: 0.78, color: [0.75, 0.95, 1.05] })); m.renderOrder = 2; group.add(m); WORLD_WATER = m; } else WORLD_WATER = null;
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(N * CS, N * CS), makeMat({ map: tx.ceil, worldUV: 1, uvScale: 3 }));
   ceil.rotation.x = Math.PI / 2; ceil.position.set(N * CS / 2, WH, N * CS / 2); group.add(ceil);
-  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, 0.04, 0.62), new THREE.MeshBasicMaterial(), N * N);
+  // 천장 불
+  const lampGeo = th === 'hotel' ? new THREE.CylinderGeometry(0.22, 0.28, 0.08, 14) : th === 'parking' ? new THREE.BoxGeometry(1.8, 0.07, 0.14) : new THREE.BoxGeometry(1.25, 0.04, 0.62);
+  const panels = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial(), N * N);
   const m4 = new THREE.Matrix4();
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { m4.makeTranslation(x * CS + CS / 2, WH - 0.02, z * CS + CS / 2); panels.setMatrixAt(z * N + x, m4); panels.setColorAt(z * N + x, new THREE.Color(1, 1, 1)); }
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { m4.makeTranslation(x * CS + CS / 2, WH - 0.04, z * CS + CS / 2); panels.setMatrixAt(z * N + x, m4); panels.setColorAt(z * N + x, new THREE.Color(1, 1, 1)); }
   group.add(panels);
+  // 꾸미기
+  if (th === 'hotel') {
+    const dm = makeMat({ map: tx.door }), dg = [];
+    for (const d of map.doors) {
+      // 방(d.x,d.z)과 복도 사이 벽의 복도 쪽 면에 붙임
+      const g = new THREE.BoxGeometry(1.1, 2.2, 0.05).translate(0, 1.1, 0);
+      const off = WT + 0.03;
+      if (d.d < 2) { g.rotateY(Math.PI / 2); g.translate(d.d === 0 ? (d.x + 1) * CS + off : d.x * CS - off, 0, d.z * CS + CS / 2); }
+      else g.translate(d.x * CS + CS / 2, 0, d.d === 2 ? (d.z + 1) * CS + off : d.z * CS - off);
+      dg.push(g);
+    }
+    if (dg.length) group.add(new THREE.Mesh(mergeGeometries(dg), dm));
+    // 로비 샹들리에
+    const lb = map.rooms.find(r => r.lobby);
+    if (lb) {
+      let sx = 0, sz = 0; for (const c of lb.cells) { sx += (c % N) * CS + CS / 2; sz += ((c / N) | 0) * CS + CS / 2; }
+      const ch = new THREE.Group(); ch.position.set(sx / lb.cells.length, WH, sz / lb.cells.length);
+      const gold = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), glow = new THREE.MeshBasicMaterial({ color: 0xfff1c0 });
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5), gold); rod.position.y = -0.25; ch.add(rod);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.04, 8, 32), gold); ring.rotation.x = Math.PI / 2; ring.position.y = -0.55; ch.add(ring);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), glow); b.position.set(Math.cos(a) * 0.75, -0.45, Math.sin(a) * 0.75); ch.add(b); }
+      for (let i = 0; i < 18; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), glow); const a = R() * 6.28, rr = R() * 0.6; c.position.set(Math.cos(a) * rr, -0.65 - R() * 0.25, Math.sin(a) * rr); ch.add(c); }
+      group.add(ch);
+    }
+  }
+  if (th === 'parking') {
+    const pm = makeMat({ color: [0.5, 0.48, 0.42] }), pg = [];
+    for (let k = 0; k < 4; k++) { const z = (2 + k * 4.3) * CS; const g = new THREE.CylinderGeometry(0.12, 0.12, N * CS, 10); g.rotateZ(Math.PI / 2); g.translate(N * CS / 2, WH - 0.3 - (k % 2) * 0.15, z); pg.push(g); }
+    group.add(new THREE.Mesh(mergeGeometries(pg), pm));
+  }
+  if (th === 'pool') {
+    // 물가에 하얀 테두리
+    const em = makeMat({ color: [0.95, 0.97, 0.97] }), eg = [];
+    for (const c of kinds[1]) { const x = c % N, z = (c / N) | 0; for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (nx < 0 || nz < 0 || nx >= N || nz >= N || map.floorKind[nz * N + nx] === 1) continue; const g = d < 2 ? new THREE.BoxGeometry(0.16, 0.44, CS) : new THREE.BoxGeometry(CS, 0.44, 0.16); g.translate(d === 0 ? (x + 1) * CS : d === 1 ? x * CS : x * CS + CS / 2, 0.22, d === 2 ? (z + 1) * CS : d === 3 ? z * CS : z * CS + CS / 2); eg.push(g); } }
+    if (eg.length) group.add(new THREE.Mesh(mergeGeometries(eg), em));
+  }
   scene.add(group);
   WORLD = { group, panels };
   applyLights(map.rooms.map(r => r.state === 1 ? 0 : 1));
 }
+let WORLD_WATER = null;
 let lightOn = [];
 function applyLights(arr) {
   lightOn = arr;
@@ -370,7 +582,7 @@ function applyLights(arr) {
   for (let i = 0; i < N * N; i++) {
     const rm = MAP.rooms[MAP.room[i]]; const on = arr[MAP.room[i]];
     cellLight[i] = on ? rm.bright : 0.05;
-    WORLD.panels.setColorAt(i, on ? col.setRGB(1, 0.98, 0.86) : col.setRGB(0.2, 0.19, 0.15));
+    WORLD.panels.setColorAt(i, on ? col.setRGB(...THEMES[MAP.theme].lightOn) : col.setRGB(...THEMES[MAP.theme].lightOff));
   }
   WORLD.panels.instanceColor.needsUpdate = true;
   redrawLight();
@@ -397,7 +609,7 @@ const headGeo = new THREE.SphereGeometry(0.17, 14, 10);
 const visorGeo = new THREE.BoxGeometry(0.24, 0.08, 0.08);
 function makeChar(col, gun) {
   const m = makeMat({ color: col });
-  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.order = 'YXZ'; g.add(inner);
   const mk = (geo, x, y, z, mat = m) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); inner.add(o); return o; };
   const legL = mk(legGeo, -0.11, 0.82, 0), legR = mk(legGeo, 0.11, 0.82, 0);
   const body = mk(bodyGeo, 0, 1.15, 0);
@@ -452,6 +664,7 @@ const SFX = {
   life() { tone(master, 'square', 220, 110, 0.5, 0.2); tone(master, 'square', 165, 80, 0.6, 0.15, 0.15); },
   human() { [523, 659, 784].forEach((f, i) => tone(master, 'triangle', f, f, 0.25, 0.15, i * 0.09)); },
   siren() { for (let i = 0; i < 4; i++) { tone(master, 'sawtooth', 600, 900, 0.4, 0.07, i * 0.8); tone(master, 'sawtooth', 900, 600, 0.4, 0.07, i * 0.8 + 0.4); } },
+  sal() { tone(master, 'square', 1800, 1800, 0.12, 0.08); tone(master, 'square', 1800, 2400, 0.35, 0.08, 0.16); },
   go() { tone(master, 'sine', 330, 330, 0.25, 0.2); tone(master, 'sine', 660, 660, 0.4, 0.2, 0.25); },
   win() { [392, 523, 659, 784].forEach((f, i) => tone(master, 'triangle', f, f, 0.35, 0.18, i * 0.14)); },
 };
@@ -578,11 +791,12 @@ function hostOnMsg(pid, m) {
   } else if (!G) return;
   else if (m.t === 'p') {
     const e = G.ents[m.i];
-    if (e && e.owner === pid && !e.dead && G.phase !== 'end') { e.x = +m.x || e.x; e.z = +m.z || e.z; e.ry = +m.ry || 0; e.tm = m.tm | 0; e.tt = m.tt | 0; }
+    if (e && e.owner === pid && !e.dead && G.phase !== 'end') { e.x = +m.x || e.x; e.z = +m.z || e.z; e.ry = +m.ry || 0; e.tm = m.tm | 0; e.tt = m.tt | 0; e.sa = m.sa ? 1 : 0; }
   } else if (m.t === 'k' && G.seekerId === pid) {
     G.seeker.yaw = +m.yaw || 0; G.seeker.pitch = +m.pitch || 0;
     if (G.phase === 'play') { G.seeker.x = +m.x || G.seeker.x; G.seeker.z = +m.z || G.seeker.z; }
   } else if (m.t === 'shot' && G.seekerId === pid) hostShot(m.o, m.d);
+  else if (m.t === 'sal' && G.seekerId === pid) hostSalute();
 }
 
 function initBot(e) { e.urge = 15 + R() * 15; e.rate = 3.4 + R() * 1.0; e.burst = 0; e.tm = 0; e.tt = e.card; }
@@ -597,8 +811,9 @@ function hostStart() {
   if (citizens.length + bots === 0) bots = 1;
   const nH = citizens.length + bots, total = nAi + nH;
   const seed = Math.floor(R() * 1e9);
-  MAP = genMap(seed);
-  const cells = shuffle([...Array(N * N).keys()]);
+  const mv = $('setMap').value, theme = THEMES[mv] ? mv : THEME_IDS[Math.floor(R() * THEME_IDS.length)];
+  MAP = genMap(seed, theme);
+  const cells = shuffle([...Array(N * N).keys()]).sort((a, b) => MAP.floorKind[a] === 1 ? 1 : MAP.floorKind[b] === 1 ? -1 : 0);
   const ents = [];
   for (let i = 0; i < total; i++) {
     const c = cells[i % cells.length];
@@ -611,7 +826,7 @@ function hostStart() {
   const sc = cells[total % cells.length];
   const seekerName = players.find(p => p.id === seekerId).name;
   G = {
-    ents, seekerId, seekerName, phase: 'intro', introLeft: INTRO_T, timeLeft: T, lives, maxLives: lives, lastShot: 0, sendT: 0,
+    ents, seekerId, seekerName, phase: 'intro', introLeft: INTRO_T, timeLeft: T, lives, maxLives: lives, lastShot: 0, sendT: 0, lastSal: -1e9,
     seeker: { x: (sc % N) * CS + CS / 2, z: Math.floor(sc / N) * CS + CS / 2, yaw: 0, pitch: 0 },
     lights: MAP.rooms.map(r => r.state === 1 ? 0 : 1), flickT: MAP.rooms.map(() => R()),
   };
@@ -620,7 +835,7 @@ function hostStart() {
   for (const p of players) {
     const role = p.id === seekerId ? 'seeker' : 'citizen';
     const myEnt = role === 'citizen' ? ents.findIndex(e => e.owner === p.id) : -1;
-    sendTo(p.id, { t: 'start', seed, role, myEnt, card: myEnt >= 0 ? ents[myEnt].card : -1, init, sk: [G.seeker.x, G.seeker.z], T, lives, nH, seekerName });
+    sendTo(p.id, { t: 'start', seed, role, myEnt, card: myEnt >= 0 ? ents[myEnt].card : -1, init, sk: [G.seeker.x, G.seeker.z], T, lives, nH, seekerName, theme });
   }
 }
 
@@ -644,8 +859,27 @@ function pickPath(e, hunt) {
   e.ai.path = path.map((c, i) => ({ x: (c % N) * CS + CS / 2 + (R() - 0.5) * (i === path.length - 1 ? 1.8 : 1.1), z: ((c / N) | 0) * CS + CS / 2 + (R() - 0.5) * (i === path.length - 1 ? 1.8 : 1.1) }));
   e.ai.pi = 0; e.ai.state = 'walk';
 }
+// 술래의 경례 명령
+function hostSalute() {
+  const g = G; if (!g || g.phase !== 'play') return;
+  const now = performance.now(); if (now - g.lastSal < (SAL_CD - 0.5) * 1000) return; g.lastSal = now;
+  for (const e of g.ents) {
+    if (e.dead || e.kind === 'human' || Math.hypot(e.x - g.seeker.x, e.z - g.seeker.z) > SAL_R) continue;
+    e.salD = e.kind === 'bot' ? 0.35 + R() * 0.5 : R() * 0.25; e.sal = SAL_T;
+  }
+  emitAll({ t: 'ev', k: 'sal', p: [g.seeker.x, g.seeker.z] });
+}
+function saluteStep(e, dt) {   // 경례 중이면 true
+  if (!(e.sal > 0)) return false;
+  if (e.salD > 0) { e.salD -= dt; return false; }
+  e.sal -= dt;
+  e.ry = turnToward(e.ry, Math.atan2(G.seeker.x - e.x, G.seeker.z - e.z), TURN * dt);
+  if (e.sal <= 0) { e.sal = 0; e.ai.state = 'idle'; e.ai.t = 0.3 + R() * 1.2; }
+  return true;
+}
 function aiStep(e, dt, hunt) {
   const a = e.ai;
+  if (saluteStep(e, dt)) return;
   if (a.state === 'idle') {
     a.t -= dt;
     if (a.look === null && R() < dt * 0.35) a.look = e.ry + (R() - 0.5) * 3;
@@ -663,13 +897,14 @@ function aiStep(e, dt, hunt) {
   }
   const want = Math.atan2(dx, dz);
   e.ry = turnToward(e.ry, want, TURN * dt);
-  const sp = (hunt ? RUN : WALK) * (Math.abs(angDiff(e.ry, want)) > 1.2 ? 0.2 : 1);
+  const sp = (hunt ? RUN : WALK) * spdAt(e.x, e.z) * (Math.abs(angDiff(e.ry, want)) > 1.2 ? 0.2 : 1);
   const st = Math.min(d, sp * dt);
   e.x += dx / d * st; e.z += dz / d * st;
   collide(e, R_CHAR);
 }
 function botStep(e, dt, hunt) {
-  if (G.phase === 'play') {
+  if (e.sal > 0 && e.salD <= 0 && e.tm === 1) e.tm = 0;
+  if (G.phase === 'play' && !(e.sal > 0 && e.salD <= 0)) {
     if (e.burst > 0) { e.burst -= dt; e.tm = 2; if (e.burst <= 0) { e.tm = 0; e.urge = 20; } return; }
     if (e.tm === 1) { e.urge -= 22 * dt; if (e.urge <= 4 + R() * 6) e.tm = 0; return; }
     e.urge += e.rate * dt;
@@ -703,7 +938,7 @@ function hostUpdate(dt) {
 }
 function stateMsg() {
   const g = G, e = [];
-  for (const en of g.ents) e.push(Math.round(en.x * 100), Math.round(en.z * 100), Math.round(en.ry * 100), (en.dead ? 1 : 0) | ((en.dead ? 0 : en.tm) << 1) | ((en.tm ? en.tt + 1 : 0) << 3));
+  for (const en of g.ents) e.push(Math.round(en.x * 100), Math.round(en.z * 100), Math.round(en.ry * 100), (en.dead ? 1 : 0) | ((en.dead ? 0 : en.tm) << 1) | ((en.tm ? en.tt + 1 : 0) << 3) | (!en.dead && (en.kind === 'human' ? en.sa : en.sal > 0 && en.salD <= 0) ? 64 : 0));
   return {
     t: 's', ph: g.phase === 'intro' ? 0 : g.phase === 'play' ? 1 : 2, tl: +g.timeLeft.toFixed(2), il: +g.introLeft.toFixed(2), lv: g.lives,
     hl: g.ents.filter(x => x.kind !== 'ai' && !x.dead).length,
@@ -779,8 +1014,8 @@ function showLobbyGuest(m) {
 function startGame(m) {
   audioInit();
   S.mode = 'game'; S.role = m.role; S.myEnt = m.myEnt; S.card = m.card; S.phase = 0; S.timeLeft = m.T; S.introLeft = INTRO_T;
-  S.lives = m.lives; S.maxLives = m.lives; S.humansLeft = m.nH; S.fireCd = 0;
-  if (!isHost) MAP = genMap(m.seed);
+  S.lives = m.lives; S.maxLives = m.lives; S.humansLeft = m.nH; S.fireCd = 0; S.salCd = 0; S.salPrompt = 0;
+  if (!isHost) MAP = genMap(m.seed, m.theme);
   // 기존 캐릭터 치우기
   for (const e of S.ents) scene.remove(e.ch.g);
   if (S.seeker) scene.remove(S.seeker.ch.g);
@@ -813,11 +1048,11 @@ function startGame(m) {
     const c = CARDS[S.card];
     $('cardIcon').textContent = c.icon; $('cardName').textContent = c.name;
     $('cardDesc').innerHTML = esc(c.desc) + '<br><br><b>' + esc(hideTip(S.card)) + '</b>';
-    $('roleBox').innerHTML = `<b>시민</b> · 벌칙 카드 ${c.icon} ${esc(c.name)}<br><span style="font-size:13px">AI처럼 천천히 걷기 · E 꾹: 몰래 해소<br>${esc(hideTip(S.card))}</span>`;
+    $('roleBox').innerHTML = `<b>시민</b> · 벌칙 카드 ${c.icon} ${esc(c.name)}<br><span style="font-size:13px">AI처럼 천천히 걷기 · E 꾹: 몰래 해소 · Q: 경례<br>${esc(hideTip(S.card))}</span>`;
     $('urge').classList.remove('hidden'); $('cross').classList.add('hidden');
   } else {
     $('intro').classList.add('blind'); $('card').classList.add('hidden');
-    $('roleBox').innerHTML = `<b style="color:#ff8a6a">술래</b> · AI 사이에 숨은 사람을 찾아 쏘세요<br><span style="font-size:13px">클릭: 사격 · 15초 남기 전엔 AI를 쏘면 ❤ -1<br>단서: 이상한 움직임, 빛, 구름, 소리</span>`;
+    $('roleBox').innerHTML = `<b style="color:#ff8a6a">술래</b> · AI 사이에 숨은 사람을 찾아 쏘세요<br><span style="font-size:13px">클릭: 사격 · Shift: 달리기 · Q/우클릭: 경례 명령<br>15초 남기 전엔 AI를 쏘면 ❤ -1<br>단서: 이상한 움직임, 빛, 구름, 소리, 경례 안 하는 사람</span>`;
     $('urge').classList.add('hidden'); $('cross').classList.remove('hidden');
   }
   $('spec').classList.add('hidden');
@@ -834,7 +1069,7 @@ function applyState(m) {
     const en = S.ents[i], f = e[i * 4 + 3];
     const dead = !!(f & 1);
     if (dead && !en.dead) { en.dead = true; en.deadT = 0; }
-    en.tm = (f >> 1) & 3; en.tt = Math.max(0, (f >> 3) - 1);
+    en.tm = (f >> 1) & 3; en.tt = Math.max(0, ((f >> 3) & 7) - 1); en.sa = !!(f & 64);
     if (i === S.myEnt && S.me) { if (dead && !S.me.dead) meDied(); continue; }
     en.tx = e[i * 4] / 100; en.tz = e[i * 4 + 1] / 100; en.tr = e[i * 4 + 2] / 100;
     if (Math.hypot(en.tx - en.x, en.tz - en.z) > 3) { en.x = en.tx; en.z = en.tz; }
@@ -855,7 +1090,12 @@ function banner(txt, ms = 2500) { const b = $('banner'); b.textContent = txt; b.
 const v3 = a => a ? new THREE.Vector3(a[0], a[1], a[2]) : null;
 function onEvent(m) {
   if (S.mode !== 'game') return;
-  if (m.k === 'go') { $('intro').classList.add('hidden'); play('go'); banner(S.role === 'seeker' ? '찾기 시작!' : '들키지 마세요!', 1800); }
+  if (m.k === 'go') { $('intro').classList.add('hidden'); play('go'); banner(S.role === 'seeker' ? '찾기 시작!' : '들키지 마세요!', 1800); feed(`🗺️ 맵: ${THEMES[MAP.theme].icon} ${THEMES[MAP.theme].name}`); }
+  else if (m.k === 'sal') {
+    play('sal'); feed('✋ 술래가 경례 명령을 내렸어요!');
+    if (S.role === 'seeker') banner('✋ 경례!', 1200);
+    else if (S.me && !S.me.dead && Math.hypot(S.me.x - m.p[0], S.me.z - m.p[1]) <= SAL_R) S.salPrompt = SAL_T;
+  }
   else if (m.k === 'hunt') { play('siren'); banner('🔥 마지막 15초! 술래 자유 사격 🔥', 3000); feed('🔥 마지막 15초 · 이제 AI를 쏴도 술래 목숨이 줄지 않아요. 모두 달릴 수 있어요 (Shift)'); }
   else if (m.k === 'ai') {
     play('die', v3(m.pos)); play('life'); feed(`🔫 AI를 쐈어요! 술래 목숨 -1 (남은 목숨 ${m.lv})`);
@@ -905,7 +1145,11 @@ const viewGun = new THREE.Group();
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffd070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
   flash.position.set(0, 0.02, -0.32); flash.scale.set(0.35, 0.35, 1); flash.visible = false; viewGun.add(flash); viewGun.userData.flash = flash;
 }
-addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+function citizenSalute() { const me = S.me; if (!me || me.dead || S.phase !== 1 || me.sal > 0 || me.burst > 0) return; me.sal = SAL_T; S.salPrompt = 0; }
+addEventListener('keydown', e => {
+  if (e.code === 'KeyQ' && !e.repeat && S.mode === 'game' && locked) { if (S.role === 'seeker') trySalute(); else citizenSalute(); }
+  keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 canvas.addEventListener('mousedown', e => {
@@ -913,6 +1157,7 @@ canvas.addEventListener('mousedown', e => {
   if (S.mode !== 'game') return;
   if (!locked) { canvas.requestPointerLock(); return; }
   if (e.button === 0 && S.role === 'seeker') shoot();
+  if (e.button === 2 && S.role === 'seeker') trySalute();
 });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; updateLockTip(); });
 function updateLockTip() { $('lockTip').classList.toggle('hidden', locked || S.mode !== 'game'); }
@@ -940,7 +1185,12 @@ function moveInput() {
 function citizenUpdate(dt) {
   const me = S.me; if (!me || me.dead) return;
   const hunt = S.phase === 1 && S.timeLeft <= HUNT_T;
-  if (S.phase === 1) {
+  S.salPrompt = Math.max(0, (S.salPrompt || 0) - dt);
+  if (me.sal > 0) {
+    me.sal -= dt; me.tm = 0;
+    me.ry = turnToward(me.ry, Math.atan2(S.seeker.x - me.x, S.seeker.z - me.z), TURN * dt);
+    if (S.phase === 1) me.urge += me.rate * dt;
+  } else if (S.phase === 1) {
     if (me.burst > 0) { me.burst -= dt; me.tm = 2; if (me.burst <= 0) { me.tm = 0; me.urge = 20; } }
     else {
       const relieve = keys.has('KeyE') && locked && me.urge > 0;
@@ -949,31 +1199,33 @@ function citizenUpdate(dt) {
       if (me.urge >= 100) { me.burst = 3; me.tm = 2; play('life'); banner('참다가 터져 버렸어요!', 1500); }
     }
   }
-  if (me.tm === 0 && locked) {
+  if (me.tm === 0 && !(me.sal > 0) && locked) {
     const { f, s } = moveInput();
     if (f || s) {
       const fx = -Math.sin(S.camYaw), fz = -Math.cos(S.camYaw), rx = Math.cos(S.camYaw), rz = -Math.sin(S.camYaw);
       let dx = fx * f + rx * s, dz = fz * f + rz * s; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
       const want = Math.atan2(dx, dz);
       me.ry = turnToward(me.ry, want, TURN * dt);
-      const sp = (hunt && (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * (Math.abs(angDiff(me.ry, want)) > 1.2 ? 0.2 : 1);
+      const sp = (hunt && (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * spdAt(me.x, me.z) * (Math.abs(angDiff(me.ry, want)) > 1.2 ? 0.2 : 1);
       me.x += dx * sp * dt; me.z += dz * sp * dt;
       collide(me, R_CHAR);
     }
   }
-  const e = S.ents[S.myEnt]; e.x = e.tx = me.x; e.z = e.tz = me.z; e.ry = e.tr = me.ry; e.tm = me.tm; e.tt = S.card;
+  const e = S.ents[S.myEnt]; e.x = e.tx = me.x; e.z = e.tz = me.z; e.ry = e.tr = me.ry; e.tm = me.tm; e.tt = S.card; e.sa = me.sal > 0;
   S.sendT -= dt;
-  if (S.sendT <= 0) { S.sendT = 1 / 15; sendHost({ t: 'p', i: S.myEnt, x: +me.x.toFixed(2), z: +me.z.toFixed(2), ry: +me.ry.toFixed(2), tm: me.tm, tt: S.card }); }
+  if (S.sendT <= 0) { S.sendT = 1 / 15; sendHost({ t: 'p', i: S.myEnt, x: +me.x.toFixed(2), z: +me.z.toFixed(2), ry: +me.ry.toFixed(2), tm: me.tm, tt: S.card, sa: me.sal > 0 ? 1 : 0 }); }
 }
+function trySalute() { if (S.role !== 'seeker' || S.phase !== 1 || S.salCd > 0) return; S.salCd = SAL_CD; sendHost({ t: 'sal' }); }
 function seekerUpdate(dt) {
   const sk = S.seeker;
-  S.fireCd -= dt; S.recoil = Math.max(0, S.recoil - dt * 6);
+  S.fireCd -= dt; S.recoil = Math.max(0, S.recoil - dt * 6); S.salCd = Math.max(0, (S.salCd || 0) - dt);
   if (S.phase === 1 && locked) {
     const { f, s } = moveInput();
     if (f || s) {
       const y = S.seekYaw, l = Math.hypot(f, s);
-      sk.x += ((-Math.sin(y)) * f + Math.cos(y) * s) / l * SEEK_SPD * dt;
-      sk.z += ((-Math.cos(y)) * f - Math.sin(y) * s) / l * SEEK_SPD * dt;
+      const spd = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? SEEK_RUN : SEEK_SPD) * spdAt(sk.x, sk.z);
+      sk.x += ((-Math.sin(y)) * f + Math.cos(y) * s) / l * spd * dt;
+      sk.z += ((-Math.cos(y)) * f - Math.sin(y) * s) / l * spd * dt;
       collide(sk, 0.3);
     }
   }
@@ -992,7 +1244,7 @@ function animChar(en, dt, isSeeker) {
   const spd = clamp(moved, 0, 4);
   en.walk += spd * dt * 4.2;
   const sw = Math.sin(en.walk) * 0.65 * Math.min(1, spd / 1.4);
-  ch.legL.rotation.x = sw; ch.legR.rotation.x = -sw;
+  ch.legL.rotation.set(sw, 0, 0); ch.legR.rotation.set(-sw, 0, 0); ch.head.rotation.set(0, 0, 0);
   ch.armL.rotation.set(-sw * 0.7, 0, 0); ch.armR.rotation.set(sw * 0.7, 0, 0);
   ch.inner.position.set(0, Math.abs(Math.sin(en.walk)) * 0.04 * Math.min(1, spd / 1.4), 0); ch.inner.rotation.set(0, 0, 0);
   ch.m.uniforms.uEmissive.value.set(0, 0, 0); ch.m.uniforms.uColor.value.set(...ch.col);
@@ -1005,8 +1257,16 @@ function animChar(en, dt, isSeeker) {
     ch.legL.rotation.x = ch.legR.rotation.x = 0; ch.armL.rotation.x = ch.armR.rotation.x = 0;
     return;
   }
+  if (en.sa) {   // 경례: 차렷 + 오른손을 이마에
+    ch.legL.rotation.set(0, 0, 0); ch.legR.rotation.set(0, 0, 0); ch.inner.position.y = 0;
+    ch.armL.rotation.set(0, 0, 0.05); ch.armR.rotation.set(0.45, 0, -2.25);
+    return;
+  }
   if (en.tm) tell(en, dt);
 }
+// 몸통의 높이 c 를 중심으로 돌도록 위치를 맞춤 (발끝이 아니라 허리·배를 축으로)
+const _pv = new THREE.Vector3();
+function pivot(ch, c) { _pv.set(0, c, 0).applyEuler(ch.inner.rotation); ch.inner.position.x += -_pv.x; ch.inner.position.y += c - _pv.y; ch.inner.position.z += -_pv.z; }
 function tell(en, dt) {
   const ch = en.ch, big = en.tm === 2, k = big ? 1 : 0.4, t = S.t, id = CARDS[en.tt].id;
   const pos = tmpV.set(en.x, 1.3, en.z);
@@ -1014,16 +1274,23 @@ function tell(en, dt) {
   const fire = (iv) => { if (en.fxT <= 0) { en.fxT = iv * (0.7 + R() * 0.6); return true; } return false; };
   const snd = (iv) => { if (en.sndT <= 0) { en.sndT = iv * (0.7 + R() * 0.6); play(id, pos.clone(), big ? 1 : 0.35); } };
   if (id === 'dance') {
-    ch.inner.rotation.z = Math.sin(t * 9) * (big ? 0.3 : 0.14);
-    ch.armL.rotation.set(0, 0, -2.2 - Math.sin(t * 9) * 0.5 * k); ch.armR.rotation.set(0, 0, 2.2 - Math.sin(t * 9 + 1) * 0.5 * k);
-    if (!big) { ch.armL.rotation.z = -0.6 - Math.sin(t * 9) * 0.4; ch.armR.rotation.z = 0.6 - Math.sin(t * 9 + 1) * 0.4; }
-    ch.legL.rotation.x = Math.sin(t * 9) * 0.3 * k; ch.legR.rotation.x = -Math.sin(t * 9) * 0.3 * k;
-    if (big) { ch.inner.rotation.y = t * 7; ch.inner.position.y = Math.abs(Math.sin(t * 9)) * 0.3; }
+    // 물구나무 브레이크댄스: 거꾸로 서서 다리를 벌리고 빙글빙글
+    ch.inner.rotation.set(Math.PI, t * (big ? 11 : 4), 0);
+    ch.armL.rotation.set(0, 0, -Math.PI + 0.15); ch.armR.rotation.set(0, 0, Math.PI - 0.15);
+    const sp = big ? 0.9 : 0.6;
+    ch.legL.rotation.set(big ? Math.sin(t * 11) * 0.7 : 0, 0, -sp - Math.sin(t * 6) * 0.2);
+    ch.legR.rotation.set(big ? -Math.sin(t * 11) * 0.7 : 0, 0, sp + Math.sin(t * 6) * 0.2);
+    pivot(ch, 1.03);
     snd(big ? 0.4 : 1.2);
   } else if (id === 'glow') {
     const dark = 1 - clamp(roomLightAt(en.x, en.z), 0, 1);
     const a = big ? 0.9 : 0.5 * dark * dark + 0.03;
     const pulse = 0.8 + 0.2 * Math.sin(t * 6);
+    // 무릎 꿇고 기도 자세 (크게 터지면 그대로 공중에 둥실)
+    ch.inner.position.y = -0.47 + (big ? 0.45 + Math.sin(t * 3) * 0.1 : 0);
+    ch.inner.rotation.x = 0.1;
+    ch.legL.rotation.set(1.35, 0, 0); ch.legR.rotation.set(1.35, 0, 0);
+    ch.armL.rotation.set(-1.25, 0, 0.42); ch.armR.rotation.set(-1.25, 0, -0.42);
     ch.m.uniforms.uEmissive.value.set(1, 0.85, 0.35).multiplyScalar(a * pulse);
     ch.halo.visible = true; ch.halo.material.opacity = Math.min(1, a * 1.2) * pulse; ch.halo.scale.setScalar(big ? 4 : 2.2);
     if (big && fire(0.08)) spawnPart(softTex, 0xfff0a0, pos.clone().add(new THREE.Vector3((R() - .5) * .8, (R() - .5) * 1.2, (R() - .5) * .8)), new THREE.Vector3(0, 0.8, 0), 0.25, 0.8, 1);
@@ -1033,7 +1300,13 @@ function tell(en, dt) {
       const back = new THREE.Vector3(-Math.sin(en.ry) * 0.25, 0, -Math.cos(en.ry) * 0.25);
       spawnPart(softTex, 0x8fd04a, new THREE.Vector3(en.x, 0.85, en.z).add(back), new THREE.Vector3((R() - .5) * .5, 0.25 + R() * .3, (R() - .5) * .5).add(back.clone().multiplyScalar(big ? 3 : 1)), big ? 1.1 : 0.55, big ? 2.2 : 1.4);
     }
-    ch.inner.rotation.x = big ? Math.sin(t * 20) * 0.06 : 0;
+    // 허리를 숙이고 엉덩이를 씰룩씰룩
+    const w = big ? 18 : 12, lean = big ? 0.6 : 0.45;
+    ch.inner.rotation.set(lean, Math.sin(t * w) * (big ? 0.35 : 0.2), Math.sin(t * w) * (big ? 0.18 : 0.1));
+    pivot(ch, 0.82);
+    ch.inner.position.x += Math.sin(t * w) * (big ? 0.12 : 0.07);
+    ch.legL.rotation.set(-lean, 0, 0); ch.legR.rotation.set(-lean, 0, 0);
+    ch.armL.rotation.set(-0.7, 0, 0.15); ch.armR.rotation.set(-0.7, 0, -0.15);
     snd(big ? 0.45 : 1.6);
   } else if (id === 'hiccup') {
     en.hopP += dt;
@@ -1042,15 +1315,33 @@ function tell(en, dt) {
       spawnPart(hicTex, 0xffffff, new THREE.Vector3(en.x, 2.1, en.z), new THREE.Vector3(0, 0.5, 0), big ? 0.9 : 0.45, 0.7);
     }
     const h = Math.max(0, Math.sin(Math.min(1, en.hopP / 0.3) * Math.PI));
-    ch.inner.position.y = h * (big ? 0.5 : 0.16);
-    ch.armL.rotation.z = -h * 0.8; ch.armR.rotation.z = h * 0.8;
+    // 물 마시듯 고개를 뒤로 젖히고, 힉! 할 때 움찔
+    ch.inner.rotation.x = -0.3 + h * 0.5;
+    ch.inner.position.y = h * (big ? 0.5 : 0.12);
+    ch.armR.rotation.set(-2.5, 0, -0.35);
+    ch.armL.rotation.set(-0.3 - h * 0.6, 0, -h * 0.5);
   } else if (id === 'sing') {
-    ch.head.rotation.z = Math.sin(t * 5) * 0.25 * k; ch.inner.rotation.z = Math.sin(t * 2.5) * 0.06 * k;
+    // 360도 공중제비
+    en.flipT = (en.flipT || 0) + dt;
+    const per = big ? 0.75 : 1.8, dur = big ? 0.75 : 0.8, p = en.flipT % per;
+    if (p < dur) {
+      const u = p / dur;
+      ch.inner.rotation.x = -Math.PI * 2 * u;
+      pivot(ch, 1.0);
+      ch.inner.position.y += 4 * u * (1 - u) * (big ? 1.0 : 0.75);
+      const tuck = Math.sin(Math.PI * u);
+      ch.legL.rotation.set(-1.3 * tuck, 0, 0); ch.legR.rotation.set(-1.3 * tuck, 0, 0);
+      ch.armL.rotation.set(0, 0, -2.6); ch.armR.rotation.set(0, 0, 2.6);
+    } else { ch.armL.rotation.set(0, 0, -1.2); ch.armR.rotation.set(0, 0, 1.2); ch.inner.rotation.z = Math.sin(t * 5) * 0.06; }
     if (fire(big ? 0.13 : 0.55)) spawnPart(noteTex, [0xff7ab0, 0x7ad0ff, 0xffe070, 0x9cff8a][Math.floor(R() * 4)], new THREE.Vector3(en.x + (R() - .5) * .4, 1.9, en.z + (R() - .5) * .4), new THREE.Vector3((R() - .5) * .6, 0.7, (R() - .5) * .6), big ? 0.5 : 0.3, 1.5);
     snd(big ? 0.25 : 0.8);
   } else if (id === 'rainbow') {
     const c = hsl(t * (big ? 1.5 : 0.4) + en.i * 0.1, 0.9, 0.55);
     const mix = big ? 1 : 0.55;
+    // 두 팔로 머리 위에 큰 원 그리기
+    const w = big ? 5 : 2.2, s = (1 - Math.cos(t * w)) / 2;
+    ch.armL.rotation.set(-0.2, 0, -Math.PI * 0.97 * s); ch.armR.rotation.set(-0.2, 0, Math.PI * 0.97 * s);
+    ch.inner.rotation.z = Math.sin(t * w) * 0.06;
     ch.m.uniforms.uColor.value.set(ch.col[0] * (1 - mix) + c.r * mix, ch.col[1] * (1 - mix) + c.g * mix, ch.col[2] * (1 - mix) + c.b * mix);
     if (big && fire(0.1)) spawnPart(softTex, c.getHex(), pos.clone().add(new THREE.Vector3((R() - .5), (R() - .5) * 1.4, (R() - .5))), new THREE.Vector3(0, 0.5, 0), 0.3, 0.8);
     snd(big ? 0.5 : 2);
@@ -1112,6 +1403,13 @@ function updateHud() {
   $('lives').textContent = '🔦 ' + '❤'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, S.maxLives - S.lives));
   $('left').textContent = `숨은 사람 ${S.humansLeft}명`;
   $('cross').classList.toggle('hunt', hunt);
+  if (S.role === 'seeker') {
+    const sk = $('skill'); sk.classList.remove('hidden');
+    const ready = S.phase === 1 && !(S.salCd > 0);
+    sk.classList.toggle('ready', ready);
+    sk.textContent = ready ? '✋ Q / 우클릭: 경례 명령 준비됨' : `✋ 경례 명령 ${Math.ceil(S.salCd || 0)}초 · Shift 달리기`;
+  } else $('skill').classList.add('hidden');
+  $('salPrompt').classList.toggle('hidden', !(S.salPrompt > 0) || !S.me || S.me.dead || S.me.sal > 0);
   if (S.role === 'citizen' && S.me && !S.me.dead) {
     const u = clamp(S.me.urge, 0, 100);
     $('urgeFill').style.width = u + '%';
@@ -1192,7 +1490,7 @@ $('againBtn').onclick = () => {
   showLobbyHost();
 };
 // 시작: 메뉴 배경
-buildWorld(genMap(Math.floor(R() * 1e9)));
+buildWorld(genMap(Math.floor(R() * 1e9), THEME_IDS[Math.floor(R() * THEME_IDS.length)]));
 requestAnimationFrame(loop);
 </script>
 </body>
