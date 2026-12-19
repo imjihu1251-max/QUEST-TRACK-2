@@ -120,7 +120,7 @@ const START_YEAR = (() => {
   const d = new Date();
   return d.getMonth() === 11 && d.getDate() > 25 ? d.getFullYear() + 1 : d.getFullYear();
 })();
-const newProgress = () => ({ year: START_YEAR, coins: 0, owned: ['ball'], weapon: 'ball', tanks: 0, helpers: 0, helperLv: 0, workers: 0, workerLv: 0, doNot: 0, red: false, jets: 0, jetLv: 0, creep: 0, bag: 0, turretLv: 0, tankLv: 0, ex: { deer: 0, nut: 0, peng: 0, cookie: 0, train: 0 }, exLv: { deer: 0, nut: 0, peng: 0, cookie: 0, train: 0 }, egg: false, tut: true });
+const newProgress = () => ({ year: START_YEAR, coins: 0, owned: ['ball'], weapon: 'ball', tanks: 0, helpers: 0, helperLv: 0, workers: 0, workerLv: 0, doNot: 0, red: false, jets: 0, jetLv: 0, creep: 0, bag: 0, turretLv: 0, tankLv: 0, ex: { deer: 0, nut: 0, peng: 0, cookie: 0, train: 0, angel: 0, wall: 0 }, exLv: { deer: 0, nut: 0, peng: 0, cookie: 0, train: 0, angel: 0, wall: 0 }, egg: false, tut: true });
 const P = newProgress();
 const coinTxt = () => P.coins === Infinity ? '∞' : P.coins; // 숨은 선물을 찾으면 코인이 무한!
 const stageNo = () => P.year - START_YEAR; // 시작한 해 = 0, 다음 해 = 1 ...
@@ -279,7 +279,14 @@ function startMusic() {
   (function play() {
     if (token !== musicToken) return;
     let t = 0;
-    if (P.red) { // 붉은 맵: 느리고 낮고 무서운 음악
+    if (phase === 'ending' && EN.beach) { // 🏝️ 해변 음악 (통통 튀는 아르페지오)
+      const bb = 0.19, CH = [[523, 659, 784, 659], [440, 523, 659, 523], [349, 440, 523, 440], [392, 494, 587, 494]];
+      if (!muted) for (let r = 0; r < 2; r++) for (const ch of CH) { tone(ch[0] / 2, bb * 3.5, 'sine', 0.05, t); for (const nt of ch) { tone(nt, bb * 1.3, 'triangle', 0.03, t); t += bb; } }
+      else t = bb * 32;
+      setTimeout(play, t * 1000);
+      return;
+    }
+    if (P.red && phase !== 'ending') { // 붉은 맵: 느리고 낮고 무서운 음악
       const sb = 0.42;
       if (!muted) {
         const ck = creepK(), down = 1 - ck * 0.2;
@@ -511,6 +518,45 @@ function makeSnowman(kind) {
     mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 18), M(0x111111), 0, 2.27, 0, g).rotation.x = Math.PI / 2;
     const sw = mesh(Box(0.06, 1.3, 0.12), M(0xcfd8e3, { metalness: 0.8, roughness: 0.2 }), 0.3, 1.9, -0.55, g); sw.rotation.z = 0.7;
     g.scale.setScalar(0.9);
+  } else if (kind === 'mirror') { // 🪞 거울 눈사람: 반짝이는 거울 방패
+    for (const [x, y, sc] of [[-0.3, 1.8, 1], [0.15, 1.3, 0.6]]) mesh(Box(0.08 * sc, 0.5 * sc, 0.02), M(0xffffff, { emissive: 0xffffff }), x, y, 1.0, g).rotation.z = -0.6; // 반짝 무늬
+    const mir = mesh(Cyl(0.75, 0.75, 0.08, 28), M(0xd6f0ff, { metalness: 0.2, roughness: 0.08, emissive: 0x6fa8d8, emissiveIntensity: 0.35 }), 0, 1.5, 0.95, g); mir.rotation.x = Math.PI / 2; mir.castShadow = false;
+    mesh(new THREE.TorusGeometry(0.76, 0.07, 8, 28), M(0xffc93c, { metalness: 0.8, roughness: 0.25 }), 0, 1.5, 0.97, g);
+    mesh(Cyl(0.28, 0.3, 0.45, 14), M(0xc0c8d4, { metalness: 0.9, roughness: 0.15 }), 0, 3.08, 0, g);
+    mesh(Cyl(0.45, 0.45, 0.05, 16), M(0xc0c8d4, { metalness: 0.9, roughness: 0.15 }), 0, 2.88, 0, g);
+    mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 18), M(0x8fd3ff), 0, 2.27, 0, g).rotation.x = Math.PI / 2;
+    g.scale.setScalar(1.05);
+  } else if (kind === 'sled') { // 🛷 썰매 눈사람: 빨간 썰매 + 고글
+    const run = M(0xc0c8d4, { metalness: 0.8, roughness: 0.2 });
+    for (const x of [-0.6, 0.6]) {
+      mesh(Box(0.09, 0.09, 2.3), run, x, 0.05, 0, g);
+      const tip = mesh(new THREE.TorusGeometry(0.25, 0.045, 6, 12, Math.PI), run, x, 0.3, 1.15, g); tip.rotation.y = Math.PI / 2;
+      for (const z of [-0.7, 0.7]) mesh(Box(0.07, 0.25, 0.07), run, x, 0.18, z, g);
+    }
+    mesh(Box(1.45, 0.14, 2.0), M(0xd62828), 0, 0.33, 0, g);
+    mesh(Box(0.75, 0.16, 0.1), M(0x222222), 0, 2.8, 0.36, g);
+    for (const x of [-0.17, 0.17]) mesh(Cyl(0.13, 0.13, 0.08, 12), M(0xff9f1c, { metalness: 0.5, roughness: 0.2 }), x, 2.8, 0.42, g).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 18), M(0x1e9bff), 0, 2.27, 0, g).rotation.x = Math.PI / 2;
+    const tail = mesh(Box(0.12, 0.6, 0.05), M(0x1e9bff), 0.3, 2.0, -0.45, g); tail.rotation.x = 1.0;
+  } else if (kind === 'coat') { // 🧥 껴입은 눈사람: 옷 3겹 (맞을 때마다 한 겹씩 벗어요)
+    const coats = [[0x2a9d48, 0.86, 0.66], [0x1e6fd9, 0.9, 0.7], [0xd62828, 0.95, 0.75]].map(([c, a, b]) => {
+      const cg = new THREE.Group(); g.add(cg);
+      mesh(Sph(a, 16), M(c, { roughness: 0.9 }), 0, 0.75, 0, cg);
+      mesh(Sph(b, 16), M(c, { roughness: 0.9 }), 0, 1.85, 0, cg);
+      for (const y of [1.65, 1.95, 2.25]) mesh(Sph(0.06, 8), M(0xffc93c), 0, y, b - 0.02, cg);
+      return cg;
+    });
+    outer.userData.coats = coats;
+    mesh(Cyl(0.4, 0.44, 0.4, 14), M(0xff9f1c), 0, 2.95, 0, g);
+    mesh(Sph(0.15, 10), M(0xffffff), 0, 3.2, 0, g);
+    mesh(new THREE.TorusGeometry(0.44, 0.12, 8, 18), M(0xffe14d), 0, 2.32, 0, g).rotation.x = Math.PI / 2;
+    g.scale.setScalar(1.1);
+  } else if (kind === 'magnet') { // 🧲 자석 눈사람: 머리 위 커다란 자석
+    const mag = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.4, metalness: 0.3, emissive: 0x000000 });
+    const u = mesh(new THREE.TorusGeometry(0.45, 0.15, 8, 18, Math.PI), mag, 0, 3.45, 0, g); u.rotation.z = Math.PI;
+    for (const x of [-0.45, 0.45]) mesh(Box(0.32, 0.3, 0.32), M(0xd8dee6, { metalness: 0.9, roughness: 0.2 }), x, 3.55, 0, g);
+    mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 18), M(0x6b6f78, { metalness: 0.7 }), 0, 2.27, 0, g).rotation.x = Math.PI / 2;
+    outer.userData.mag = mag;
   } else if (kind === 'boss') { // 👑 보스 눈사람
     const gold = M(0xffc93c, { metalness: 0.8, roughness: 0.25 });
     mesh(Cyl(0.42, 0.42, 0.22, 16), gold, 0, 3.05, 0, g);
@@ -755,6 +801,8 @@ function buildYard() {
 const Y = {};
 const snowmen = [], balls = [];
 const BOSS_GAP = 180; // 보스는 3분마다
+// 🔥 3배 러쉬: 가끔 눈사람이 5~10배로 몰려오지만, 그동안 잡으면 코인이 3배!
+const RUSH_LEN = 20, RUSH_COIN = 3, RUSH_FIRST = () => rand(70, 110), RUSH_GAP = () => rand(100, 160);
 function resetYard() {
   snowmen.forEach(s => yard.remove(s.g)); snowmen.length = 0;
   balls.forEach(b => scene.remove(b.m)); balls.length = 0;
@@ -771,7 +819,7 @@ function resetYard() {
   (Y.giftMeshes || []).forEach(m => sledYard.userData.sled.remove(m));
   if (Y.carryMesh) santa.remove(Y.carryMesh);
   Object.assign(Y, { hp: 5, loaded: 0, carry: null, carryKind: 0, carryMesh: null, progress: 0, time: 0, spawnT: 2.5,
-    blocked: 0, earned: 0, stun: 0, cds: {}, throwAnim: 0, shake: 0, walk: 0, giftMeshes: [], done: false, ammo: 10, seen: {}, bossT: BOSS_GAP, bossN: 0, tasks: {}, giftColor: 0xd62828 });
+    blocked: 0, earned: 0, stun: 0, cds: {}, throwAnim: 0, shake: 0, walk: 0, giftMeshes: [], done: false, ammo: 10, seen: {}, bossT: BOSS_GAP, bossN: 0, rushT: RUSH_FIRST(), rush: 0, rushMul: 1, tasks: {}, giftColor: 0xd62828 });
   closeCraft();
   santa.position.set(0, 0, 3);
   santa.rotation.set(0, Math.PI, 0);
@@ -793,6 +841,10 @@ const NEW_KINDS = {
   bomber:   { t: 305, name: '💥 폭탄 눈사람', desc: '산타 가까이 오면 펑! 산타가 잠깐 얼어요' },
   summoner: { t: 330, name: '🎩 소환사 눈사람', desc: '꼬마 눈사람을 계속 불러내요' },
   ninja:    { t: 355, name: '🥷 닌자 눈사람', desc: '눈덩이를 휙휙 피해요' },
+  mirror:   { t: 380, name: '🪞 거울 눈사람', desc: '눈덩이를 가끔 산타 쪽으로 튕겨 내요' },
+  sled:     { t: 405, name: '🛷 썰매 눈사람', desc: '썰매를 타고 지그재그로 빠르게 미끄러져 와요' },
+  coat:     { t: 430, name: '🧥 껴입은 눈사람', desc: '옷을 3겹 껴입었어요. 벗을수록 작아지고 빨라져요' },
+  magnet:   { t: 455, name: '🧲 자석 눈사람', desc: '눈덩이를 끌어당겨 먹어 버려요. 자석이 반짝일 때 맞혀요!' },
 };
 const kindOpen = k => Y.time >= Math.max(0, NEW_KINDS[k].t - stageNo() * 25);
 function spawnSnowman(force, at) {
@@ -814,13 +866,13 @@ function spawnSnowman(force, at) {
   }
   const g = makeSnowman(kind);
   if (P.red && (P.creep || 0) >= 2) g.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x1a1a1a) o.material = CORPSE_EYE; });
-  const sc = { big: 1.45, fast: 0.75, shield: 1.1, splitter: 1.15, boss: 3, rainbow: 0.85, golem: 2, ninja: 0.9 }[kind] || 1;
+  const sc = { big: 1.45, fast: 0.75, shield: 1.1, splitter: 1.15, boss: 3, rainbow: 0.85, golem: 2, ninja: 0.9, mirror: 1.05, coat: 1.1 }[kind] || 1;
   const base = 1 + s * 0.25;
-  let hp = base * ({ big: 3, shield: 1.5, thrower: 1.2, splitter: 2, ghost: 1.5, jumper: 1.5, healer: 2, rainbow: 2, golem: 10, teleporter: 1.5, bomber: 1, summoner: 3, ninja: 1.5 }[kind] || 1);
+  let hp = base * ({ big: 3, shield: 1.5, thrower: 1.2, splitter: 2, ghost: 1.5, jumper: 1.5, healer: 2, rainbow: 2, golem: 10, teleporter: 1.5, bomber: 1, summoner: 3, ninja: 1.5, mirror: 2, sled: 1.2, coat: 1.3, magnet: 2 }[kind] || 1);
   if (kind === 'fast') hp = Math.max(0.5, base * 0.5);
   let speed = ((kind === 'big' ? 1.1 : 1.6) + rand(0, 0.6) + Math.min(1, Y.time / 120) + s * 0.2) *
-    ({ fast: 1.9, shield: 0.85, thrower: 0.7, ghost: 0.9, jumper: 0.6, healer: 0.8, rainbow: 2.2, golem: 0.4, teleporter: 0.7, bomber: 1.6, summoner: 0.5, ninja: 1.2 }[kind] || 1);
-  let reward = Math.round((5 + s * 3) * ({ big: 3, fast: 1.5, shield: 2.5, thrower: 2.5, splitter: 3, ghost: 3, jumper: 2.5, healer: 4, rainbow: 25, golem: 12, teleporter: 3.5, bomber: 3, summoner: 5, ninja: 4 }[kind] || 1));
+    ({ fast: 1.9, shield: 0.85, thrower: 0.7, ghost: 0.9, jumper: 0.6, healer: 0.8, rainbow: 2.2, golem: 0.4, teleporter: 0.7, bomber: 1.6, summoner: 0.5, ninja: 1.2, mirror: 0.8, sled: 1.5, coat: 0.7, magnet: 0.75 }[kind] || 1);
+  let reward = Math.round((5 + s * 3) * ({ big: 3, fast: 1.5, shield: 2.5, thrower: 2.5, splitter: 3, ghost: 3, jumper: 2.5, healer: 4, rainbow: 25, golem: 12, teleporter: 3.5, bomber: 3, summoner: 5, ninja: 4, mirror: 4, sled: 3.5, coat: 6, magnet: 4.5 }[kind] || 1));
   if (kind === 'boss') { // 보스는 나올 때마다, 그리고 시간이 갈수록 강해져요
     hp = Math.round((30 + s * 20) * (1 + Y.bossN * 0.35) * (1 + Y.time / 300));
     speed = 0.6 + Math.min(0.8, Y.bossN * 0.06);
@@ -841,7 +893,8 @@ function spawnSnowman(force, at) {
   }
   const sm = { g, kind, scale: sc, hp, maxHp: hp, speed, reward, bar, barW,
     armor: kind === 'shield' ? 0.5 : 1,
-    throwCd: kind === 'boss' ? 2 : rand(2, 5), wob: rand(0, 6), dying: 0, skillT: rand(2, 4), hidden: false, dir: 1 };
+    throwCd: kind === 'boss' ? 2 : rand(2, 5), wob: rand(0, 6), dying: 0, skillT: rand(2, 4), hidden: false, dir: 1,
+    layers: kind === 'coat' ? 3 : 0, magOn: kind === 'magnet', stopT: 0 };
   snowmen.push(sm);
   if (kind === 'boss') {
     showBanner('👑 보스 눈사람 등장!', `${Y.bossN + 1}번째 보스 · 체력 ${hp} · 잡으면 🪙 ${reward}`);
@@ -1857,6 +1910,20 @@ function updateDoNot(dt) {
 // true 를 돌려주면 이번 프레임의 보통 걷기를 건너뛰어요
 function snowmanSkill(s, sp, dt) {
   const k = s.kind;
+  if (k === 'sled') { // 좌우로 쓱쓱 미끄러져요
+    sp.x += s.dir * s.speed * 1.3 * dt;
+    if (Math.abs(sp.x) > 20) s.dir = -Math.sign(sp.x);
+    if (Math.random() < dt * 0.6) s.dir *= -1;
+    s.g.children[0].rotation.z = -s.dir * 0.15;
+    if (Math.random() < dt * 10) burst(sp.clone().add(new V3(0, 0.2, -1)), 0xffffff, 2, 2);
+    return false;
+  }
+  if (k === 'magnet') { // 자석을 켰다(먹기) 껐다(반짝, 맞을 수 있어요) 해요
+    s.skillT -= dt;
+    if (s.skillT <= 0) { s.magOn = !s.magOn; s.skillT = s.magOn ? rand(2.5, 3.5) : 1.8; if (!s.magOn) tone(900, 0.1, 'square', 0.03); }
+    s.g.userData.mag.emissive.setHex(s.magOn ? 0x000000 : (Math.sin(Y.time * 25) > 0 ? 0xffe14d : 0x553300));
+    return false;
+  }
   if (k === 'ghost') {
     s.skillT -= dt;
     if (s.skillT <= 0) { s.hidden = !s.hidden; s.skillT = s.hidden ? rand(1.2, 2) : rand(1.5, 3); }
@@ -1934,6 +2001,7 @@ const BULB_COLORS = BULB.map(m => m.color.getHex());
 const WHISPERS = ['…', '누르지 말랬잖아', '돌아갈 수 없어', 'Do not', '쉿', '보고 있어', '메리… 크리스마스…'];
 const CR8 = { glitch: 0, whisperT: 8, twitchT: 1, bulbRed: false };
 function updateCreep(dt) {
+  if (phase === 'ending') return;
   const red = P.red, k = red ? creepK() : 0, lv = red ? P.creep || 0 : 0;
   // 전구: 3단계부터 모두 빨갛게 제멋대로 깜빡여요
   const wantRed = lv >= 3;
@@ -2090,8 +2158,8 @@ function buyDoNot(kind) {
   return true;
 }
 
-/* ============================== 새 소환물 5가지 ============================== */
-// 🦌 돌격 루돌프 · 💂 호두까기 병정 · 🐧 펭귄 배달부 · 🍪 진저브레드 군단 · 🚂 크리스마스 특급열차
+/* ============================== 새 소환물 ============================== */
+// 🦌 돌격 루돌프 · 💂 호두까기 병정 · 🐧 펭귄 배달부 · 🍪 진저브레드 군단 · 🚂 크리스마스 특급열차 · 🔔 종 치는 천사 · ⛄ 눈 대포 성벽
 // 값·최대 개수·단계별 능력은 모두 이 표에서 바꿀 수 있어요. (lv 의 첫 칸이 처음 샀을 때)
 const EX = {
   deer: { key: 'R', icon: '🦌', name: '돌격 루돌프', price: 300, max: 2, unit: '마리',
@@ -2104,20 +2172,28 @@ const EX = {
     info: u => `체력 ${u.hp} · 힘 ${u.dmg} · 쓰러지면 ${u.down}초 뒤 일어나요` },
   peng: { key: 'P', icon: '🐧', name: '펭귄 배달부', price: 350, max: 2, unit: '마리',
     desc: '엘프 공장에서 눈덩이를 가져와 산타와 포탑에 채워 줘요.', top: '<b>제트팩</b>을 메고 날아다녀요', done: ['🚀 제트팩 펭귄 완성!', '눈덩이를 엄청 빠르게 날라요'],
-    lv: [{ carry: 5, speed: 5 }, { carry: 8, speed: 6.5, price: 250 }, { carry: 12, speed: 8, price: 500 }, { carry: 20, speed: 16, price: 1200, jet: true }],
-    info: u => `한 번에 눈덩이 ${u.carry}개 · 빠르기 ${u.speed}` },
+    lv: [{ carry: 5, speed: 5, pick: 0.6 }, { carry: 8, speed: 6.5, pick: 0.55, price: 250 }, { carry: 12, speed: 8, pick: 0.5, price: 500 }, { carry: 20, speed: 16, pick: 0.3, price: 1200, jet: true }],
+    info: u => `한 번에 눈덩이 ${u.carry}개 · 빠르기 ${u.speed} · 하나 챙기는 데 ${u.pick}초` },
   cookie: { key: 'C', icon: '🍪', name: '진저브레드 군단', price: 600, max: 2, unit: '팀',
     desc: '쿠키맨 5명이 달려가 눈사람에 매달려요. 매달린 눈사람은 느려지고 조금씩 아파해요.', top: '다섯이 합체해 <b>거대 쿠키맨</b>이 돼요', done: ['🍪 거대 쿠키맨 합체!', '쿵쿵 밟아서 둘레의 눈사람을 혼내 줘요'],
     lv: [{ dmg: 0.2, slow: 0.6, speed: 6 }, { dmg: 0.35, slow: 0.5, speed: 7, price: 400 }, { dmg: 0.6, slow: 0.4, speed: 8, price: 900 }, { dmg: 5, slow: 0.25, speed: 5, price: 2000, giant: true }],
     info: u => `힘 ${u.dmg} · 눈사람 빠르기를 ${Math.round(u.slow * 100)}%로` },
   train: { key: 'V', icon: '🚂', name: '크리스마스 특급열차', price: 8000, max: 1, unit: '대',
-    desc: '기찻길을 따라 마당을 가로지르며 앞에 있는 눈사람을 모두 밀어 버려요.', top: '대포가 달린 <b>황금 열차</b>가 돼요', done: ['🌟 황금 열차 완성!', '달리면서 대포도 쏴요'],
+    desc: '기찻길을 따라 마당을 가로지르며 앞에 있는 눈사람을 모두 밀어 버려요.', top: '별빛을 뿌리는 <b>북극성 황금 열차</b>가 돼요', done: ['🌟 북극성 황금 열차 완성!', '별가루를 뿌리며 대포를 쏴요'],
     lv: [{ dmg: 30, every: 30, w: 8 }, { dmg: 50, every: 24, w: 8.5, price: 5000 }, { dmg: 90, every: 18, w: 9, price: 9000 }, { dmg: 160, every: 12, w: 10, price: 16000, gold: true }],
     info: u => `${u.every}초마다 · 힘 ${u.dmg}` },
+  angel: { key: 'L', icon: '🔔', name: '종 치는 엘프 성가대', price: 700, max: 2, unit: '팀',
+    desc: '눈구름을 타고 날아다니는 엘프 3명이 종을 울려요. 둘레의 눈사람이 잠깐 꼼짝 못 해요.', top: '<b>황금 종탑 무대</b>에 엘프 5명! 종소리에 눈사람이 아파해요', done: ['🎼 황금 종탑 성가대 완성!', '커다란 황금 종이 울려 퍼져요'],
+    lv: [{ every: 8, r: 7, stop: 2 }, { every: 7, r: 8.5, stop: 2.5, price: 400 }, { every: 6, r: 10, stop: 3, price: 900 }, { every: 5, r: 13, stop: 4, dmg: 3, price: 2200, gold: true }],
+    info: u => `${u.every}초마다 · 넓이 ${u.r} · ${u.stop}초 멈춤${u.dmg ? ' · 힘 ' + u.dmg : ''}` },
+  wall: { key: 'F', icon: '🏰', name: '눈 대포 성벽', price: 450, max: 2, unit: '개',
+    desc: '앞쪽에 눈 성벽을 쌓아 눈사람을 막고, 위의 대포로 쏴요. 무너지면 잠시 뒤 다시 쌓여요.', top: '사탕 지붕 탑이 솟은 <b>크리스마스 얼음성</b>이 돼요', done: ['🏰 크리스마스 얼음성 완성!', '얼음 탑 2개에서 대포가 펑펑!'],
+    lv: [{ hp: 20, w: 5, dmg: 1, cd: 1.5, rebuild: 12 }, { hp: 35, w: 6, dmg: 1.5, cd: 1.2, rebuild: 10, price: 300 }, { hp: 60, w: 7, dmg: 2.5, cd: 1, rebuild: 8, price: 700 }, { hp: 150, w: 8, dmg: 3, cd: 0.6, rebuild: 5, price: 1800, ice: true }],
+    info: u => `튼튼함 ${u.hp} · 길이 ${u.w} · 대포 힘 ${u.dmg} · 무너지면 ${u.rebuild}초 뒤 다시` },
 };
 const EX_IDS = Object.keys(EX);
 const exLv = k => EX[k].lv[P.exLv[k]];
-const exUnits = { deer: [], nut: [], peng: [], cookie: [], train: [] };
+const exUnits = { deer: [], nut: [], peng: [], cookie: [], train: [], angel: [], wall: [] };
 const TRAIN_Z = -11, TRAIN_END = 52;
 
 // ---- 같이 쓰는 도구 ----
@@ -2233,7 +2309,8 @@ function makeCookie(giant) {
 }
 function makeTrain(up) {
   const g = new THREE.Group(), gold = M(0xffc93c, { metalness: 0.7, roughness: 0.3 }), dark = M(0x2b2f38, { metalness: 0.4 });
-  const red = up.gold ? gold : M(0xc62828, { roughness: 0.4 }), green = up.gold ? M(0xe0a020, { metalness: 0.6, roughness: 0.35 }) : M(0x1f7a3a, { roughness: 0.5 });
+  const red = up.gold ? gold : M(0xc62828, { roughness: 0.4 }), green = up.gold ? M(0x0b6e3a, { roughness: 0.35, metalness: 0.2 }) : M(0x1f7a3a, { roughness: 0.5 });
+  const carCol = c => up.gold ? (c % 2 ? M(0x8b0a14, { roughness: 0.35, metalness: 0.2 }) : green) : c % 2 ? red : green;
   const wheels = [];
   const wheelRow = (zs, r) => zs.forEach(z => [-1, 1].forEach(s => {
     const ax = new THREE.Group(); ax.position.set(s * 1.05, r, z); g.add(ax);
@@ -2254,7 +2331,8 @@ function makeTrain(up) {
   const guns = [];
   for (let c = 0; c < 3; c++) {
     const z = -5.2 - c * 4.6;
-    mesh(Box(1.9, 0.3, 3.8), dark, 0, 0.85, z, g); mesh(Box(2, 0.9, 3.8), c % 2 ? red : green, 0, 1.4, z, g); mesh(Box(0.15, 0.15, 1), dark, 0, 0.8, z + 2.3, g);
+    mesh(Box(1.9, 0.3, 3.8), dark, 0, 0.85, z, g); mesh(Box(2, 0.9, 3.8), carCol(c), 0, 1.4, z, g);
+    if (up.gold) for (const y of [0.98, 1.84]) mesh(Box(2.06, 0.1, 3.86), gold, 0, y, z, g); // 금 테두리 mesh(Box(0.15, 0.15, 1), dark, 0, 0.8, z + 2.3, g);
     wheelRow([z - 1.2, z + 1.2], 0.42);
     for (let i = 0; i < 4; i++) { const gf = makeGift(); gf.position.set(i % 2 ? 0.45 : -0.45, 1.85, z + (i < 2 ? 0.8 : -0.8)); g.add(gf); }
     for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(bulbGeo, BULB[i % 4]); b.position.set(i < 4 ? -1.03 : 1.03, 1.75, z - 1.5 + (i % 4)); g.add(b); }
@@ -2264,8 +2342,165 @@ function makeTrain(up) {
       mesh(Cyl(0.2, 0.26, 1.8, 10), gold, 0, 0, 0.7, p).rotation.x = Math.PI / 2; guns.push(p);
     }
   }
-  if (up.gold) mesh(starGeo(0.5, 0.22, 0.12), STAR_MAT, 0, 4, -1.6, g);
-  g.userData = { wheels, guns };
+  let star = null;
+  if (up.gold) { // 🌟 북극성 황금 열차: 앞머리 큰 별, 빛줄기, 사탕 굴뚝, 종, 크리스마스 트리 꼬리 칸
+    star = mesh(starGeo(1.0, 0.42, 0.2), STAR_MAT, 0, 2.3, 2.8, g);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.6, 7, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+    beam.rotation.x = -Math.PI / 2; beam.position.set(0, 2.05, 6); beam.castShadow = false; g.add(beam);
+    for (let k = 0; k < 6; k++) mesh(Cyl(0.32, 0.32, 0.25, 12), M(k % 2 ? 0xffffff : 0xd62828), 0, 3.0 + k * 0.25, 1.6, g); // 사탕 굴뚝
+    mesh(Cone(0.5, 0.45, 12), gold, 0, 4.7, 1.6, g).rotation.x = Math.PI;
+    mesh(Box(2.3, 0.14, 2.2), M(0x8b0a14), 0, 3.47, -1.6, g); // 벨벳 지붕
+    for (let k = 0; k < 5; k++) { // 지붕 위 썰매 종
+      const b = mesh(Sph(0.18, 10), gold, -0.8 + k * 0.4, 3.75, -0.7, g);
+      mesh(Box(0.05, 0.05, 0.4), M(0xd62828), -0.8 + k * 0.4, 3.75, -0.7, g); b.scale.y = 0.9;
+    }
+    for (const sd of [-1, 1]) { // 기관차 옆 커다란 사탕 지팡이
+      for (let k = 0; k < 7; k++) mesh(Cyl(0.13, 0.13, 0.3, 10), M(k % 2 ? 0xffffff : 0xd62828), sd * 1.15, 1.3 + k * 0.3, 1.9, g);
+      const hook = mesh(new THREE.TorusGeometry(0.3, 0.13, 8, 14, Math.PI), M(0xd62828), sd * 1.15, 3.4, 2.2, g); hook.rotation.y = Math.PI / 2;
+    }
+    // 꼬리 칸: 반짝이는 크리스마스 트리
+    const z = -5.2 - 3 * 4.6;
+    mesh(Box(1.9, 0.3, 3.8), dark, 0, 0.85, z, g); mesh(Box(2, 0.6, 3.8), gold, 0, 1.25, z, g); mesh(Box(0.15, 0.15, 1), dark, 0, 0.8, z + 2.3, g);
+    wheelRow([z - 1.2, z + 1.2], 0.42);
+    mesh(Cyl(0.18, 0.2, 0.6, 8), M(0x6b4226), 0, 1.85, z, g);
+    [[1.4, 1.5, 2.6], [1.1, 1.3, 3.4], [0.75, 1.1, 4.1]].forEach(([r, h, y]) => mesh(Cone(r, h, 14), M(0x1f7a3a), 0, y, z, g));
+    for (let k = 0; k < 14; k++) { const a = k * 2.4, y = 2.2 + (k / 14) * 2.2, r = 1.25 - (k / 14) * 0.85; const b = new THREE.Mesh(bulbGeo, BULB[k % 4]); b.position.set(Math.cos(a) * r, y, z + Math.sin(a) * r); g.add(b); }
+    mesh(starGeo(0.45, 0.2, 0.12), STAR_MAT, 0, 4.85, z, g);
+    for (let k = 0; k < 3; k++) { const gf = makeGift(); gf.position.set(k - 1, 1.75, z + (k === 1 ? 1.3 : -1.3)); gf.scale.setScalar(0.7); g.add(gf); }
+  }
+  g.userData = { wheels, guns, star };
+  return g;
+}
+function makeAngel(up) { // 🔔 엘프 성가대: 눈구름 위 엘프 3명이 종을 들고 있어요
+  if (up.gold) return makeChoirGold();
+  const g = new THREE.Group(), cloudM = up.gold ? M(0xfff3c4, { roughness: 0.9, emissive: 0x806020, emissiveIntensity: 0.25 }) : M(0xffffff, { roughness: 0.95 });
+  const gold = M(0xffc93c, { metalness: 0.7, roughness: 0.3 });
+  for (const [x, y, z, r] of [[0, 0, 0, 0.9], [-1, -0.1, 0.1, 0.75], [1, -0.1, 0.1, 0.75], [-0.5, 0.15, -0.4, 0.7], [0.55, 0.15, -0.4, 0.7], [-1.7, -0.2, 0, 0.5], [1.7, -0.2, 0, 0.5]])
+    mesh(Sph(r, 12), cloudM, x, y, z, g).scale.y = 0.6;
+  // 구름 앞 호랑가시나무 장식
+  for (const x of [-0.25, 0.25]) { const l = mesh(Sph(0.22, 8), M(0x1f7a3a), x, 0.05, 0.82, g); l.scale.set(1.3, 0.5, 0.3); l.rotation.z = x * 2; }
+  for (const x of [-0.08, 0.08, 0]) mesh(Sph(0.08, 8), M(0xd62828), x, x ? 0.12 : 0.22, 0.9, g);
+  const elves = [], bells = [];
+  [0xd62828, 0x2a9d48, 0xd62828].forEach((c, i) => {
+    const e = makeElf(c); e.position.set((i - 1) * 0.8, 0.35, i === 1 ? -0.15 : 0.15); e.scale.setScalar(0.85); g.add(e); elves.push(e);
+    mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 14), M(0xffffff), 0, 0.95, 0, e).rotation.x = Math.PI / 2; // 흰 털 목도리
+    const arm = e.userData.arms[i === 0 ? 0 : 1];
+    const bell = new THREE.Group(); bell.position.set(0, -0.5, 0.05); arm.add(bell);
+    mesh(Cone(0.2, 0.3, 12), gold, 0, -0.12, 0, bell);
+    mesh(Sph(0.055, 8), gold, 0, -0.29, 0, bell);
+    mesh(Box(0.22, 0.06, 0.06), M(0xd62828), 0, 0.05, 0, bell); // 빨간 리본
+    bells.push(bell);
+  });
+  if (up.gold) mesh(starGeo(0.35, 0.15, 0.1), STAR_MAT, 0, 2.3, -0.1, g);
+  g.scale.setScalar(up.gold ? 1.6 : 1.35);
+  g.userData = { elves, bells };
+  return g;
+}
+function makeChoirGold() { // 🎼 황금 종탑 성가대: 떠다니는 황금 무대 + 호랑가시 아치 + 커다란 종 + 촛불 든 엘프 5명
+  const g = new THREE.Group(), gold = M(0xffc93c, { metalness: 0.75, roughness: 0.25 }), red = M(0xb3121f, { roughness: 0.5 });
+  // 떠다니는 무대 (커다란 오너먼트 모양)
+  mesh(Cyl(2.3, 1.5, 0.5, 28), gold, 0, 0, 0, g);
+  mesh(new THREE.TorusGeometry(2.3, 0.12, 8, 36), red, 0, 0.22, 0, g).rotation.x = Math.PI / 2;
+  mesh(Sph(0.5, 16), gold, 0, -0.55, 0, g);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, b = new THREE.Mesh(bulbGeo, BULB[k % 4]); b.position.set(Math.cos(a) * 2.25, 0.32, Math.sin(a) * 2.25); g.add(b); }
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, ic = mesh(Cone(0.12, rand(0.5, 0.9), 6), M(0xbfe8ff, { roughness: 0.1 }), Math.cos(a) * 1.6, -0.55, Math.sin(a) * 1.6, g); ic.rotation.x = Math.PI; } // 고드름
+  // 호랑가시 아치
+  const arch = mesh(new THREE.TorusGeometry(1.9, 0.2, 10, 30, Math.PI), M(0x1f7a3a), 0, 0.25, -0.9, g);
+  for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; mesh(Sph(0.13, 8), M(0xd62828, { emissive: 0x600000 }), Math.cos(a) * 1.9, 0.25 + Math.sin(a) * 1.9, -0.7, g); }
+  arch.castShadow = false;
+  mesh(starGeo(0.6, 0.26, 0.15), STAR_MAT, 0, 2.75, -0.9, g);
+  // 아치에 매달린 커다란 황금 종
+  const big = new THREE.Group(); big.position.set(0, 2.05, -0.9); g.add(big);
+  mesh(Cyl(0.05, 0.05, 0.4, 6), M(0x6b4226), 0, -0.1, 0, big);
+  mesh(Cone(0.75, 1.0, 20), gold, 0, -0.75, 0, big);
+  mesh(new THREE.TorusGeometry(0.72, 0.08, 8, 24), gold, 0, -1.22, 0, big).rotation.x = Math.PI / 2;
+  mesh(Sph(0.16, 10), gold, 0, -1.35, 0, big);
+  for (const sd of [-1, 1]) { const bow = mesh(Sph(0.28, 10), red, sd * 0.32, -0.25, 0.2, big); bow.scale.set(1.3, 0.7, 0.4); }
+  mesh(Sph(0.13, 8), red, 0, -0.25, 0.25, big);
+  // 빙글빙글 도는 빛 고리
+  const halo = mesh(new THREE.TorusGeometry(2.7, 0.04, 6, 48), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }), 0, 0.6, 0, g);
+  halo.rotation.x = Math.PI / 2; halo.castShadow = false;
+  // 성가대 엘프 5명 (빨간 성가복 + 흰 깃, 촛불·종)
+  const elves = [], bells = [big];
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (0.15 + i * 0.175), e = makeElf(i % 2 ? 0x2a9d48 : 0xb3121f);
+    e.position.set(Math.cos(a) * -1.5, 0.25, Math.sin(a) * 1.1 + 0.1); e.scale.setScalar(0.9); g.add(e); elves.push(e);
+    mesh(Cone(0.45, 0.25, 14), M(0xffffff), 0, 0.98, 0, e); // 흰 성가대 깃
+    const [l, r] = e.userData.arms;
+    mesh(Cyl(0.06, 0.06, 0.3, 8), M(0xfff4e0), 0, -0.55, 0.1, l); // 촛불
+    mesh(Sph(0.07, 8), new THREE.MeshBasicMaterial({ color: 0xffb040 }), 0, -0.36, 0.1, l);
+    const bell = new THREE.Group(); bell.position.set(0, -0.5, 0.05); r.add(bell);
+    mesh(Cone(0.18, 0.26, 12), gold, 0, -0.1, 0, bell); mesh(Sph(0.05, 8), gold, 0, -0.25, 0, bell);
+    bells.push(bell);
+  }
+  g.scale.setScalar(1.25);
+  g.userData = { elves, bells, halo };
+  return g;
+}
+function makeIceCastle(up) { // 🏰 크리스마스 얼음성: 탑 2개, 사탕 지붕, 리스 성문, 전구, 탑 위 대포
+  const g = new THREE.Group(), w = up.w;
+  const ice = M(0x9fdcff, { roughness: 0.12, metalness: 0.25, emissive: 0x2a6fa8, emissiveIntensity: 0.25 });
+  const iceD = M(0x6fb8e8, { roughness: 0.15, metalness: 0.3 });
+  const whole = new THREE.Group(); g.add(whole);
+  mesh(Box(w - 1.4, 2.4, 1.4), ice, 0, 1.2, 0, whole);
+  for (let i = 0; i < 6; i++) mesh(Box(0.6, 0.55, 1.4), ice, -w / 2 + 1.3 + i * (w - 2.6) / 5, 2.65, 0, whole);
+  // 성문 + 커다란 리스
+  mesh(Box(1.5, 1.7, 0.2), M(0x3a2a5a), 0, 0.85, 0.65, whole);
+  mesh(Cyl(0.75, 0.75, 0.2, 20, 1), M(0x3a2a5a), 0, 1.7, 0.65, whole).rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(0.55, 0.18, 10, 22), M(0x1f7a3a), 0, 2.0, 0.85, whole);
+  for (const sd of [-1, 1]) { const bow = mesh(Sph(0.2, 10), M(0xd62828), sd * 0.2, 1.5, 0.95, whole); bow.scale.set(1.3, 0.7, 0.4); }
+  mesh(starGeo(0.3, 0.13, 0.08), STAR_MAT, 0, 2.0, 0.95, whole);
+  // 앞쪽 얼음 가시
+  for (let i = 0; i < 8; i++) { const sp = mesh(Cone(0.18, 0.9, 6), iceD, -w / 2 + 1.2 + i * (w - 2.4) / 7, 0.3, 0.9, whole); sp.rotation.x = 1.0; }
+  // 성벽 위 전구 줄
+  for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(bulbGeo, BULB[i % 4]); b.position.set(-w / 2 + 1 + i * (w - 2) / 13, 2.25 - Math.abs(Math.sin(i * 0.9)) * 0.2, 0.75); whole.add(b); }
+  const cannons = [];
+  for (const sd of [-1, 1]) { // 양쪽 탑
+    const x = sd * (w / 2 - 0.3);
+    mesh(Cyl(1.0, 1.15, 4.2, 16), ice, x, 2.1, 0, whole);
+    for (let k = 0; k < 4; k++) mesh(Box(0.45, 0.5, 0.45), ice, x + Math.cos(k * Math.PI / 2) * 0.85, 4.45, Math.sin(k * Math.PI / 2) * 0.85, whole);
+    for (let k = 0; k < 4; k++) mesh(Cone(1.1 - k * 0.22, 0.5, 16), M(k % 2 ? 0xffffff : 0xd62828), x, 5.1 + k * 0.4, 0, whole); // 사탕 지붕
+    mesh(Cyl(0.03, 0.03, 0.9, 6), M(0x6b4226), x, 7.0, 0, whole);
+    mesh(starGeo(0.3, 0.13, 0.08), STAR_MAT, x, 7.5, 0, whole);
+    mesh(Box(0.5, 0.3, 0.02), M(0x2a9d48), x + 0.25, 7.1, 0, whole); // 깃발
+    mesh(new THREE.TorusGeometry(0.35, 0.1, 8, 16), M(0x1f7a3a), x, 2.6, 1.05, whole); // 탑 리스
+    const p = new THREE.Group(); p.position.set(x, 4.2, 0.9); whole.add(p); // 탑 앞 대포
+    mesh(Sph(0.42, 12), M(0x2b2f38, { metalness: 0.5 }), 0, 0, 0, p);
+    mesh(Cyl(0.2, 0.28, 1.5, 12), gold2(), 0, 0.1, 0.7, p).rotation.x = Math.PI / 2 - 0.25;
+    mesh(new THREE.TorusGeometry(0.24, 0.06, 6, 14), M(0xd62828), 0, 0.28, 1.3, p);
+    cannons.push(p);
+  }
+  const rubble = new THREE.Group(); rubble.visible = false; g.add(rubble);
+  for (let i = 0; i < 14; i++) mesh(Sph(rand(0.35, 0.7), 8), ice, rand(-w / 2, w / 2), 0.25, rand(-0.6, 0.6), rubble).scale.y = 0.6;
+  g.userData = { whole, rubble, cannons };
+  return g;
+}
+const gold2 = () => M(0xffc93c, { metalness: 0.75, roughness: 0.25 });
+function makeSnowWall(up) {
+  if (up.ice) return makeIceCastle(up);
+  const g = new THREE.Group(), w = up.w;
+  const wallM = up.ice ? M(0xaee3ff, { roughness: 0.15, metalness: 0.2 }) : M(0xf4f8ff, { roughness: 0.95 });
+  const whole = new THREE.Group(); g.add(whole);
+  mesh(Box(w, 1.5, 1.2), wallM, 0, 0.75, 0, whole);
+  const n = Math.round(w);
+  for (let i = 0; i < n; i++) if (i % 2 === 0) mesh(Box(0.75, 0.5, 1.2), wallM, -w / 2 + 0.375 + i * (w - 0.75) / Math.max(1, n - 1), 1.75, 0, whole);
+  for (const s of [-1, 1]) { // 양 끝 사탕 지팡이 기둥
+    for (let k = 0; k < 6; k++) mesh(Cyl(0.16, 0.16, 0.36, 10), M(k % 2 ? 0xffffff : 0xd62828), s * (w / 2 + 0.2), 0.18 + k * 0.36, 0, whole);
+    mesh(Sph(0.2, 10), M(0xd62828), s * (w / 2 + 0.2), 2.3, 0, whole);
+  }
+  mesh(new THREE.TorusGeometry(0.4, 0.13, 8, 18), M(0x2a9d48), 0, 0.85, 0.62, whole);
+  mesh(Sph(0.1, 8), M(0xd62828), 0, 0.5, 0.7, whole);
+  const cannons = (up.ice ? [-w / 4, w / 4] : [0]).map(x => {
+    mesh(Cyl(0.45, 0.55, 0.4, 14), M(0x6b4226), x, 1.7, 0, whole);
+    const p = new THREE.Group(); p.position.set(x, 2.1, 0); whole.add(p);
+    mesh(Sph(0.38, 12), M(0x2b2f38, { metalness: 0.5 }), 0, 0, 0, p);
+    mesh(Cyl(0.18, 0.24, 1.3, 12), M(0x2b2f38, { metalness: 0.5 }), 0, 0.1, 0.6, p).rotation.x = Math.PI / 2 - 0.25;
+    mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 14), M(0xd62828), 0, 0.25, 1.15, p);
+    return p;
+  });
+  const rubble = new THREE.Group(); rubble.visible = false; g.add(rubble);
+  for (let i = 0; i < 9; i++) mesh(Sph(rand(0.3, 0.55), 8), wallM, rand(-w / 2, w / 2), 0.2, rand(-0.5, 0.5), rubble).scale.y = 0.6;
+  g.userData = { whole, rubble, cannons };
   return g;
 }
 function makeRails() {
@@ -2290,13 +2525,19 @@ function spawnEx(k, i) {
     const bar = (c, o) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthTest: false })); s.center.set(0, 0.5); s.scale.set(1.6, 0.2, 1); s.renderOrder = o; s.visible = false; return add(s); };
     u.bg = bar(0x222222, 8); u.fg = bar(0x3bb2ff, 9);
   } else if (k === 'peng') {
-    u.g = add(makePenguin(up)); u.g.position.set(-19 + i * 1.6, 0, -4); u.load = 0;
+    u.g = add(makePenguin(up)); u.g.position.set(-19 + i * 1.6, 0, -4); u.load = 0; u.full = false; u.pickT = 0;
   } else if (k === 'cookie') {
     u.x0 = i ? 11 : -9;
     u.mem = Array.from({ length: up.giant ? 1 : 5 }, (_, j) => {
       const g = add(makeCookie(up.giant)); g.position.set(u.x0 + (up.giant ? 0 : (j - 2) * 0.9), 0, 2.4); g.rotation.y = Math.PI;
       return { g, j, home: g.position.clone(), target: null, on: false, rest: j * 0.3, tick: 0, t: 0, walk: j };
     });
+  } else if (k === 'angel') {
+    u.g = add(makeAngel(up)); u.g.position.set(i ? 8 : -8, 6, -10); u.t = 2 + i * 2; u.swing = 0;
+  } else if (k === 'wall') {
+    u.g = add(makeSnowWall(up)); u.g.position.set(i ? 9 : -9, 0, -2.5); u.hp = up.hp; u.broken = 0; u.cd = 1; u.gun = 0;
+    const bar = (c, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthTest: false })); sp.center.set(0, 0.5); sp.scale.set(up.w * 0.6, 0.22, 1); sp.renderOrder = o; sp.visible = false; return add(sp); };
+    u.bg = bar(0x222222, 8); u.fg = bar(0x9fdcff, 9);
   } else {
     u.g = add(makeTrain(up)); add(makeRails()); u.dir = 1; u.run = false; u.t = 6; u.hit = new Set(); u.gcd = 0; u.g.visible = false;
   }
@@ -2426,9 +2667,12 @@ function updatePengs(dt) {
   for (const u of exUnits.peng) {
     const g = u.g, p = g.position, ud = g.userData;
     let left = 0;
-    if (u.load <= 0) {
+    if (!u.full) { // 공장에서 눈덩이를 하나씩 천천히 챙겨요
       left = exWalk(g, -20 + u.i * 1.6, -3.4, up.speed, dt);
-      if (left < 0.2 && ELF.stock >= Math.min(5, up.carry)) { u.load = Math.min(ELF.stock, up.carry); ELF.stock -= u.load; SFX.load(); }
+      if (left < 0.2 && ELF.stock > 0 && (u.pickT += dt) >= up.pick) {
+        u.pickT = 0; ELF.stock--; u.load++;
+        if (u.load >= up.carry) { u.full = true; SFX.load(); }
+      }
     } else {
       const to = pengNeed();
       if (to) {
@@ -2438,7 +2682,7 @@ function updatePengs(dt) {
         else {
           const n = Math.min(u.load, to === 'santa' ? carryMax() - Math.floor(Y.ammo + 1e-6) : TURRET_AMMO_MAX - to.ammo);
           if (to === 'santa') Y.ammo += n; else { to.ammo += n; setTurretLabel(to); }
-          u.load -= n; SFX.load(); popup(`🐧 눈덩이 +${n}`, tp.clone().add(new V3(0, 3.8, 0)), '#ffffff', 0.6);
+          u.load -= n; if (u.load <= 0) { u.load = 0; u.full = false; } SFX.load(); popup(`🐧 눈덩이 +${n}`, tp.clone().add(new V3(0, 3.8, 0)), '#ffffff', 0.6);
         }
       }
     }
@@ -2508,10 +2752,14 @@ function updateTrain(dt) {
     p.x += u.dir * 27 * dt;
     ud.wheels.forEach(w => w.rotation.x += dt * 25);
     Y.shake = Math.max(Y.shake, 0.12);
-    if (Math.random() < dt * 30) burst(new V3(p.x + u.dir * 1.6, 3.9, TRAIN_Z), 0xd8dee6, 2, 1.5, -0.15, 3);
+    if (Math.random() < dt * 30) burst(new V3(p.x + u.dir * 1.6, up.gold ? 4.9 : 3.9, TRAIN_Z), up.gold ? [0xffd54a, 0xff4d6d, 0x3ddc84, 0xffffff][Math.random() * 4 | 0] : 0xd8dee6, 2, 1.5, -0.15, 3);
+    if (ud.star) { // 반짝반짝 별가루 꼬리
+      ud.star.rotation.z += dt * 4;
+      if (Math.random() < dt * 40) burst(new V3(p.x - u.dir * rand(0, 22), rand(0.8, 4.5), TRAIN_Z + rand(-1.6, 1.6)), [0xffd54a, 0xfff3b0, 0xff4d6d, 0x3ddc84][Math.random() * 4 | 0], 2, 1.5);
+    }
     for (const s of snowmen.slice()) { // 열차 앞머리부터 마지막 칸까지
       const sp = s.g.position, along = (sp.x - p.x) * u.dir;
-      if (s.dying || u.hit.has(s) || along > 4 || along < -17 || Math.abs(sp.z - TRAIN_Z) > up.w) continue;
+      if (s.dying || u.hit.has(s) || along > 4 || along < (up.gold ? -22 : -17) || Math.abs(sp.z - TRAIN_Z) > up.w) continue;
       u.hit.add(s); burst(sp.clone().add(new V3(0, 1.5, 0)), 0xffffff, 20, 9);
       if (s.kind !== 'boss') sp.z = Math.max(-38, sp.z - 10);
       hitSnowman(s, up.dmg);
@@ -2531,10 +2779,84 @@ function updateTrain(dt) {
     if (p.x * u.dir > TRAIN_END + 18) { u.run = false; g.visible = false; u.dir *= -1; u.t = up.every; }
   }
 }
-function updateExtras(dt) { updateDeer(dt); updateNuts(dt); updatePengs(dt); updateCookies(dt); updateTrain(dt); }
+function updateAngels(dt) {
+  const up = exLv('angel');
+  exUnits.angel.forEach((u, i) => {
+    const g = u.g, p = g.position, ud = g.userData;
+    const s = exNear(p, 45);
+    const tx = s ? s.g.position.x : (i ? 8 : -8), tz = s ? Math.max(-30, Math.min(-1, s.g.position.z)) : -10;
+    p.y = 0; exWalk(g, tx, tz, 4.5, dt); p.y = 6 + Math.sin(Y.time * 2 + i) * 0.4;
+    u.swing = Math.max(0, u.swing - dt);
+    ud.elves.forEach((e, j) => { // 노래하듯 들썩들썩, 종을 칠 땐 팔을 흔들어요
+      e.position.y = 0.35 + Math.abs(Math.sin(Y.time * 4 + j)) * 0.1;
+      e.userData.arms.forEach((a, k) => a.rotation.x = u.swing > 0 ? -1.2 + Math.sin(u.swing * 30 + j + k) * 0.7 : -0.5 + Math.sin(Y.time * 3 + j + k) * 0.2);
+    });
+    ud.bells.forEach((b, j) => b.rotation.z = Math.sin(u.swing * 25 + j) * u.swing * (j || !ud.halo ? 1.2 : 0.5));
+    if (ud.halo) { ud.halo.rotation.z += dt * 1.5; ud.halo.scale.setScalar(1 + Math.sin(Y.time * 3) * 0.04); g.rotation.y += 0; }
+    u.t -= dt;
+    if (u.t <= 0) {
+      const near = snowmen.filter(o => !o.dying && Math.hypot(o.g.position.x - p.x, o.g.position.z - p.z) < up.r);
+      if (!near.length) { u.t = 0.5; return; }
+      u.t = up.every; u.swing = 0.6;
+      exRing(p, up.gold ? 0xffc93c : 0xfff3b0, (up.r / 0.9 - 1) / 1.2);
+      [1319, 1568, 1760, 2093, 1760].forEach((f, j) => tone(f, 0.45, 'sine', 0.045, j * 0.1)); // 딩동댕동댕
+      for (const o of near) {
+        o.stopT = o.kind === 'boss' ? up.stop * 0.4 : up.stop;
+        burst(o.g.position.clone().add(new V3(0, 2 * o.scale, 0)), 0xffe14d, 6, 3);
+        if (up.dmg) hitSnowman(o, up.dmg, true);
+      }
+      popup('🎵 딩동댕!', p.clone().add(new V3(0, 2.5, 0)), '#ffe066', 0.7);
+    }
+  });
+}
+function updateWalls(dt) {
+  const up = exLv('wall');
+  for (const u of exUnits.wall) {
+    const g = u.g, p = g.position, ud = g.userData;
+    if (u.broken > 0) { // 무너진 성벽은 시간이 지나면 다시 쌓여요
+      u.broken -= dt;
+      if (u.broken <= 0) { u.hp = up.hp; ud.whole.visible = true; ud.rubble.visible = false; burst(p.clone().add(new V3(0, 1, 0)), 0xffffff, 20, 5); popup('🏰 성벽을 다시 쌓았어요!', p.clone().add(new V3(0, 3.5, 0)), '#9fdcff', 0.6); }
+      continue;
+    }
+    let hurt = 0;
+    for (const s of snowmen) { // 성벽 앞에서 막혀요
+      const sp = s.g.position;
+      if (s.dying || sp.y > 1 || Math.abs(sp.x - p.x) > up.w / 2 + 0.5 * s.scale) continue;
+      const stop = p.z - 0.6 - 0.7 * s.scale;
+      if (sp.z < stop || sp.z > p.z + 0.6) continue;
+      sp.z = stop;
+      hurt += { boss: 6, golem: 2.5, big: 1.5 }[s.kind] || 0.8;
+    }
+    u.hp -= hurt * dt;
+    if (u.hp <= 0) {
+      u.broken = up.rebuild; ud.whole.visible = false; ud.rubble.visible = true; u.bg.visible = u.fg.visible = false;
+      burst(p.clone().add(new V3(0, 1, 0)), 0xffffff, 40, 7); Y.shake = Math.max(Y.shake, 0.25);
+      tone(120, 0.4, 'sawtooth', 0.06); popup('🏰 성벽이 무너졌어요!', p.clone().add(new V3(0, 3, 0)), '#ff9090', 0.7);
+      continue;
+    }
+    // 대포
+    u.cd -= dt;
+    const c = ud.cannons[u.gun % ud.cannons.length], cw = c.getWorldPosition(new V3());
+    const s = exNear(cw, 28, o => o.g.position.z < p.z);
+    if (s) for (const cc of ud.cannons) cc.rotation.y = lerpAngle(cc.rotation.y, Math.atan2(s.g.position.x - cw.x, s.g.position.z - cw.z), Math.min(1, dt * 8));
+    if (s && u.cd <= 0) {
+      u.cd = up.cd / ud.cannons.length; u.gun++;
+      const from = cw.clone().add(new V3(0, 0.4, 0)), to = s.g.position.clone(); to.y = 1.5 * s.scale;
+      to.z += s.speed * from.distanceTo(to) / 24;
+      spawnBall(from, ballistic(from, to, 24), 'player', 'ball', up.dmg, 1.4);
+      burst(from, 0xffffff, 5, 3); tone(180, 0.1, 'square', 0.03);
+    }
+    const r = Math.max(0, u.hp / up.hp);
+    u.bg.visible = u.fg.visible = r < 0.99;
+    u.bg.position.set(p.x - up.w * 0.3, up.ice ? 8.3 : 2.9, p.z); u.fg.position.copy(u.bg.position);
+    u.fg.scale.x = Math.max(0.01, up.w * 0.6 * r);
+    if (!hurt) u.hp = Math.min(up.hp, u.hp + dt * 0.3);
+  }
+}
+function updateExtras(dt) { updateDeer(dt); updateNuts(dt); updatePengs(dt); updateCookies(dt); updateTrain(dt); updateAngels(dt); updateWalls(dt); }
 
 /* ============================== 엘프의 눈덩이 공장 ============================== */
-const ELF = { x: -21, z: 0, stock: 12, max: 30, t: 0, balls: [], elves: [] };
+const ELF = { x: -21, z: 0, stock: 12, max: 30 /* 쌓여 보이는 눈덩이 수 (만드는 건 끝없이) */, t: 0, balls: [], elves: [] };
 function makeElf(color) {
   const g = new THREE.Group();
   mesh(Cone(0.4, 1.0, 12), M(color), 0, 0.5, 0, g);
@@ -2568,7 +2890,7 @@ function buildElfFactory() {
 }
 function updateElves(dt) {
   ELF.t += dt;
-  if (ELF.stock < ELF.max && ELF.t > 0.7) { ELF.t = 0; ELF.stock++; }
+  if (ELF.t > 0.7) { ELF.t = 0; ELF.stock++; } // 최대 없이 계속 만들어요
   ELF.balls.forEach((b, i) => b.visible = i < ELF.stock);
   ELF.elves.forEach((e, i) => {
     const w = Y.time * 6 + i * 2;
@@ -2640,15 +2962,24 @@ function hitSnowman(s, dmg, still) { // still: 맞아도 뒤로 안 밀려요
   }
   s.hp -= dmg * (s.armor || 1); SFX.hit();
   const c = s.g.position.clone(); c.y += 1.5 * s.scale;
+  if (s.hp <= 0.001 && s.kind === 'coat' && s.layers > 0) { // 한 겹 벗고 더 작고 빨라져요
+    s.layers--; s.g.userData.coats[s.layers].visible = false;
+    s.hp = s.maxHp = Math.max(1, s.maxHp * 0.7); s.speed *= 1.3; s.scale *= 0.88;
+    s.g.children[0].scale.setScalar(1.1 * Math.pow(0.88, 3 - s.layers));
+    burst(c, [0x2a9d48, 0x1e6fd9, 0xd62828][s.layers], 16, 5);
+    popup(s.layers ? `🧥 한 겹 벗었다! (${s.layers}겹 남음)` : '🧥 다 벗었다! 이제 진짜야!', c.clone().add(new V3(0, 2, 0)), '#ffe066', 0.6);
+    return;
+  }
   if (s.hp <= 0.001) {
     s.dying = 0.45; Y.blocked++;
-    P.coins += s.reward; Y.earned += s.reward; SFX.coin();
-    popup(`+${s.reward} 🪙`, c.clone().add(new V3(0, 1.5, 0)), '#ffe066', s.kind === 'boss' ? 1.4 : 0.7);
+    const got = s.reward * (Y.rush > 0 ? RUSH_COIN : 1);
+    P.coins += got; Y.earned += got; SFX.coin();
+    popup(`+${got} 🪙${Y.rush > 0 ? ' 🔥' : ''}`, c.clone().add(new V3(0, 1.5, 0)), Y.rush > 0 ? '#ff9f1c' : '#ffe066', s.kind === 'boss' ? 1.4 : 0.7);
     if (s.kind === 'splitter') for (const off of [-1.2, 1.2]) spawnSnowman('fast', s.g.position.clone().add(new V3(off, 0, -0.5)));
-    if (s.kind === 'rainbow') { showBanner('🌈 무지개 눈사람을 잡았어요!', `🪙 +${s.reward}`); for (let i = 0; i < 6; i++) burst(c.clone(), [0xff3b3b, 0xff9f1c, 0xffe14d, 0x3ddc84, 0x1e9bff, 0x9b4dca][i], 12, 6); }
+    if (s.kind === 'rainbow') { showBanner('🌈 무지개 눈사람을 잡았어요!', `🪙 +${got}`); for (let i = 0; i < 6; i++) burst(c.clone(), [0xff3b3b, 0xff9f1c, 0xffe14d, 0x3ddc84, 0x1e9bff, 0x9b4dca][i], 12, 6); }
     if (s.kind === 'bomber') snowmanBoom(s);
     if (s.kind === 'boss') {
-      showBanner('👑 보스 처치!', `🪙 +${s.reward} 코인!`);
+      showBanner('👑 보스 처치!', `🪙 +${got} 코인!`);
       SFX.deliver(); Y.shake = 0.5;
       for (let i = 0; i < 5; i++) burst(c.clone().add(new V3(rand(-3, 3), rand(0, 4), rand(-3, 3))), [0xffd54a, 0xff4d6d, 0xffffff][i % 3], 25, 8);
     }
@@ -2981,10 +3312,21 @@ function updateYard(dt) {
   // 눈사람 나오기 (선물을 다 실어도 계속 와요)
   const stg = stageNo();
   Y.spawnT -= tutOn() ? (TS.step < 2 ? 0 : dt * 0.35) : dt;
-  if (Y.spawnT <= 0 && snowmen.length < Math.min(40, 12 + stg * 4)) {
+  if (!tutOn()) { // 🔥 3배 러쉬
+    if (Y.rush > 0) {
+      Y.rush -= dt;
+      if (Y.rush <= 0) { Y.rush = 0; Y.rushMul = 1; Y.rushT = RUSH_GAP(); showBanner('🔥 러쉬 끝!', '눈사람 수가 원래대로 돌아왔어요'); }
+    } else if ((Y.rushT -= dt) <= 0) {
+      Y.rush = RUSH_LEN; Y.rushMul = 5 + Math.floor(Math.random() * 6); Y.spawnT = 0;
+      showBanner('🔥 3배 러쉬!', `눈사람이 ${Y.rushMul}배로 몰려와요! ${RUSH_LEN}초 동안 코인 3배!`);
+      flash('#ff9f1c'); SFX.deliver(); Y.shake = 0.3;
+    }
+  }
+  const rushOn = Y.rush > 0, cap = Math.min(40, 12 + stg * 4);
+  if (Y.spawnT <= 0 && snowmen.length < (rushOn ? Math.min(150, cap * Y.rushMul) : cap)) {
     spawnSnowman();
     if (stg >= 2 && Math.random() < Math.min(0.5, stg * 0.1)) spawnSnowman(); // 둘씩 몰려오기
-    Y.spawnT = Math.max(0.35, 2.7 - stg * 0.4 - Y.time * 0.02) * rand(0.7, 1.3);
+    Y.spawnT = Math.max(0.35, 2.7 - stg * 0.4 - Y.time * 0.02) * rand(0.7, 1.3) / (rushOn ? Y.rushMul : 1);
   }
   if (stg >= 1 && !tutOn()) {
     Y.bossT -= dt;
@@ -3005,6 +3347,7 @@ function updateYard(dt) {
       s.bar.fg.scale.x = s.barW * Math.max(0, s.hp / s.maxHp);
       if (s.kind === 'boss') s.bar.bg.visible = s.bar.fg.visible = true;
     }
+    if (s.stopT > 0) { s.stopT -= dt; continue; } // 🔔 천사의 종소리에 멈췄어요
     if (snowmanSkill(s, sp, dt)) continue;
     s.wob += dt * 6;
     if (s.slowT > 0) s.slowT -= dt; // 쿠키맨이 매달리면 느려져요
@@ -3045,16 +3388,30 @@ function updateYard(dt) {
   }
 
   // 눈덩이
+  const mags = snowmen.filter(m => m.kind === 'magnet' && m.magOn && !m.dying);
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i], bp = b.m.position;
     b.v.y -= G * dt; bp.addScaledVector(b.v, dt); b.life += dt;
     let gone = false;
     if (b.owner === 'player') {
-      for (const s of snowmen) {
+      for (const m of mags) { // 🧲 가까운 눈덩이를 끌어당겨 먹어요
+        const mp = m.g.position.clone(); mp.y += 3.4 * m.scale;
+        const d = bp.distanceTo(mp);
+        if (d < 1.2) { gone = true; burst(bp, 0xd62828, 6, 2); if (Math.random() < 0.3) popup('🧲 쏙!', mp.clone().add(new V3(0, 1, 0)), '#ff8080', 0.5); break; }
+        if (d < 6) b.v.addScaledVector(mp.sub(bp).normalize(), 60 * dt);
+      }
+      if (!gone) for (const s of snowmen) {
         if (s.dying || s.hidden) continue;
         const c = s.g.position.clone(); c.y += 1.5 * s.scale;
         if (bp.distanceTo(c) < 1.1 * s.scale + (b.type === 'bomb' ? 0.4 : 0)) {
           gone = true;
+          if (s.kind === 'magnet' && s.magOn) { burst(bp, 0xd62828, 6, 2); if (Math.random() < 0.3) popup('🧲 쏙!', c.clone().add(new V3(0, 2, 0)), '#ff8080', 0.5); break; }
+          if (s.kind === 'mirror' && b.type !== 'bomb' && Math.random() < 0.35) { // 🪞 반사!
+            const to = santa.position.clone().add(new V3(rand(-1, 1), 1.2, 0));
+            spawnBall(bp.clone(), ballistic(bp, to, 16), 'enemy');
+            burst(bp, 0xe8f4ff, 10, 4); popup('🪞 반사!', c.clone().add(new V3(0, 1.5, 0)), '#bfe3ff', 0.6); tone(1500, 0.08, 'sine', 0.05);
+            break;
+          }
           if (b.type === 'bomb') explode(bp, 4.2, 2.5);
           else { burst(bp, 0xffffff, b.type === 'gun' ? 4 : 10, 4); hitSnowman(s, b.type === 'gun' ? 0.5 : b.dmg || 1); }
           break;
@@ -3124,7 +3481,7 @@ function updateYard(dt) {
 
   const heart = '❤️'.repeat(Math.max(0, Y.hp)) + '🤍'.repeat(5 - Math.max(0, Y.hp));
   const carryTxt = Y.carry === 'toy' ? `장난감 (${TOY_NAMES[Y.carryKind]})` : Y.carry === 'gift' ? '포장한 선물 🎁' : '없음';
-  $('hud').innerHTML = `📅 <b>${P.year}년</b> 크리스마스 · 🪙 <b>${coinTxt()}</b><br>⚪ 가진 눈덩이: <b>${Math.floor(Y.ammo + 1e-6)} / ${carryMax()}</b><br>🏠 작업장: ${heart}<br>🎁 썰매에 실은 선물: <b>${Y.loaded} / ${GOAL}</b><br>✋ 들고 있는 것: ${carryTxt}<br>⛄ 막은 눈사람: ${Y.blocked}${stageNo() >= 1 ? `<br>👑 다음 보스까지: <b>${Math.floor(Math.ceil(Y.bossT) / 60)}분 ${Math.ceil(Y.bossT) % 60}초</b> (지금까지 ${Y.bossN}마리)` : ''}${P.doNot && DN.g ? `<br>🚀 Do not 다음 발사: <b>${Math.max(0, Math.ceil(DN.timer))}초</b>` : ''}${exUnits.train.length ? `<br>🚂 특급열차: <b>${exUnits.train[0].run ? '달리는 중!' : exUnits.train[0].t > 0 ? Math.ceil(exUnits.train[0].t) + '초' : '눈사람 기다리는 중'}</b>` : ''}`;
+  $('hud').innerHTML = `📅 <b>${P.year}년</b> 크리스마스 · 🪙 <b>${coinTxt()}</b><br>⚪ 가진 눈덩이: <b>${Math.floor(Y.ammo + 1e-6)} / ${carryMax()}</b><br>🏠 작업장: ${heart}<br>🎁 썰매에 실은 선물: <b>${Y.loaded} / ${GOAL}</b><br>✋ 들고 있는 것: ${carryTxt}<br>⛄ 막은 눈사람: ${Y.blocked}${stageNo() >= 1 ? `<br>👑 다음 보스까지: <b>${Math.floor(Math.ceil(Y.bossT) / 60)}분 ${Math.ceil(Y.bossT) % 60}초</b> (지금까지 ${Y.bossN}마리)` : ''}${Y.rush > 0 ? `<br>🔥 <b style="color:#ffb347">3배 러쉬! 눈사람 ${Y.rushMul}배 · 코인 3배 · ${Math.ceil(Y.rush)}초</b>` : ''}${P.doNot && DN.g ? `<br>🚀 Do not 다음 발사: <b>${Math.max(0, Math.ceil(DN.timer))}초</b>` : ''}${exUnits.train.length ? `<br>🚂 특급열차: <b>${exUnits.train[0].run ? '달리는 중!' : exUnits.train[0].t > 0 ? Math.ceil(exUnits.train[0].t) + '초' : '눈사람 기다리는 중'}</b>` : ''}`;
   renderWeapons();
 
   // 카메라
@@ -3390,6 +3747,362 @@ function deliver(h) {
   popup(`배달 성공! ${T.delivered} / ${GOAL}  +${reward} 🪙`, h.chimney.clone().add(new V3(0, 3, 0)), '#ffe066', 1);
 }
 
+/* ============================== 🎬 엔딩 ============================== */
+// 상점에서 🪙 ENDING_PRICE 를 내면 볼 수 있어요. 한 번 보면 그다음부터는 공짜로 다시 볼 수 있어요.
+// 장면: ① 크리스마스 밤 마지막 배달 → ② 아침, 아이들의 인사 → ③ 바다로 날아가기 → ④ 해변에서 놀기 → ⑤ 노을과 불꽃놀이, THE END
+const ENDING_PRICE = 50000;
+const endW = new THREE.Group(); endW.visible = false; scene.add(endW);
+const EN = { t: 0, scene: 0, prev: 'yard', done: false };
+const END_SCENES = [0, 16, 27, 35, 60, 72]; // 장면마다 시작하는 시간(초)
+
+function addShades(parent, y, z, w = 0.16, r = 0.075) { // 😎 선글라스
+  const black = M(0x111111, { roughness: 0.2, metalness: 0.5 });
+  for (const x of [-w, w]) mesh(Cyl(r, r, 0.03, 12), black, x, y, z, parent).rotation.x = Math.PI / 2;
+  mesh(Box(w * 1.2, 0.025, 0.025), black, 0, y + 0.02, z, parent);
+}
+function makeBeachBall() {
+  const g = new THREE.Group();
+  [0xd62828, 0xffffff, 0x1e9bff, 0xffffff, 0xffd93b, 0xffffff].forEach((c, i) =>
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10, i * Math.PI / 3, Math.PI / 3), M(c, { roughness: 0.4 }))));
+  return g;
+}
+function makePalm(h = 6, lean = 0.25) {
+  const g = new THREE.Group(), bark = M(0x9a6b3c, { roughness: 1 }), leaf = M(0x2e9e4f, { roughness: 0.7 });
+  let x = 0;
+  for (let i = 0; i < 8; i++) { x += lean * 0.12 * i; mesh(Cyl(0.22 - i * 0.012, 0.26 - i * 0.012, h / 8 + 0.05, 8), bark, x, (i + 0.5) * h / 8, 0, g); }
+  const top = new THREE.Group(); top.position.set(x, h, 0); g.add(top);
+  for (let i = 0; i < 7; i++) {
+    const p = new THREE.Group(); p.rotation.y = i / 7 * Math.PI * 2; top.add(p);
+    const l = mesh(Sph(1, 10), leaf, 1.3, -0.35, 0, p); l.scale.set(1.6, 0.12, 0.45); l.rotation.z = -0.45;
+  }
+  for (let i = 0; i < 3; i++) mesh(Sph(0.2, 8), M(0x6b4226), x + Math.cos(i * 2) * 0.25, h - 0.25, Math.sin(i * 2) * 0.25, g); // 코코넛
+  return g;
+}
+function makeParasol() {
+  const g = new THREE.Group();
+  mesh(Cyl(0.06, 0.06, 3.2, 8), M(0xeeeeee), 0, 1.6, 0, g);
+  for (let i = 0; i < 8; i++) {
+    const s = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 4, 1, true, i * Math.PI / 4, Math.PI / 4), M(i % 2 ? 0xffffff : 0xd62828, { side: THREE.DoubleSide }));
+    s.position.y = 3.3; g.add(s);
+  }
+  mesh(Sph(0.12, 8), M(0x2a9d48), 0, 3.75, 0, g);
+  return g;
+}
+function makeSandcastle() {
+  const g = new THREE.Group(), sand = M(0xe3c27e, { roughness: 1 });
+  mesh(Box(1.6, 0.6, 1.6), sand, 0, 0.3, 0, g);
+  for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) { mesh(Cyl(0.32, 0.36, 1.1, 10), sand, x, 0.55, z, g); mesh(Cone(0.36, 0.5, 10), sand, x, 1.35, z, g); }
+  mesh(Cyl(0.45, 0.5, 1.4, 12), sand, 0, 1.2, 0, g); mesh(Cone(0.5, 0.7, 12), sand, 0, 2.25, 0, g);
+  mesh(Cyl(0.02, 0.02, 0.7, 4), M(0x6b4226), 0, 2.85, 0, g);
+  mesh(Box(0.4, 0.25, 0.02), M(0xd62828), 0.2, 3.05, 0, g);
+  return g;
+}
+function makeCrab() {
+  const g = new THREE.Group(), red = M(0xe2412f, { roughness: 0.5 });
+  mesh(Sph(0.3, 10), red, 0, 0.22, 0, g).scale.set(1.3, 0.6, 1);
+  for (const s of [-1, 1]) {
+    mesh(Sph(0.12, 8), red, s * 0.45, 0.3, 0.25, g);
+    mesh(Cyl(0.02, 0.02, 0.2, 4), red, s * 0.1, 0.42, 0.18, g); mesh(Sph(0.05, 6), M(0x111111), s * 0.1, 0.53, 0.18, g);
+    for (let k = 0; k < 3; k++) { const l = mesh(Cyl(0.025, 0.025, 0.35, 4), red, s * 0.38, 0.12, -0.15 + k * 0.15, g); l.rotation.z = s * 1.1; }
+  }
+  return g;
+}
+function makeGull() {
+  const g = new THREE.Group(), w = M(0xffffff);
+  mesh(Sph(0.18, 8), w, 0, 0, 0, g).scale.set(1, 0.8, 2);
+  const wings = [-1, 1].map(s => { const p = new THREE.Group(); g.add(p); mesh(Box(0.9, 0.04, 0.3), w, s * 0.45, 0, 0, p); return p; });
+  g.userData.wings = wings;
+  return g;
+}
+function makeSwimRing() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 8; i++) g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.2, 8, 6, Math.PI / 4), M(i % 2 ? 0xffffff : 0xd62828, { roughness: 0.4 })));
+  g.children.forEach((m, i) => m.rotation.z = i * Math.PI / 4);
+  g.rotation.x = Math.PI / 2;
+  return g;
+}
+
+function buildEnding() {
+  while (endW.children.length) endW.remove(endW.children[0]);
+  const S = EN.s = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); g.visible = false; endW.add(g); return g; });
+  // ---------- ① 크리스마스 밤 마을 ----------
+  {
+    const g = S[0];
+    const ground = mesh(new THREE.PlaneGeometry(220, 220), M(0xdfe8f7, { roughness: 1 }), 0, 0, -30, g); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+    const road = mesh(new THREE.PlaneGeometry(8, 220), M(0xb9c6dd, { roughness: 1 }), 0, 0.02, -30, g); road.rotation.x = -Math.PI / 2; road.castShadow = false;
+    EN.houses = [];
+    const walls = [0xf4e1c1, 0xc9e4de, 0xf6c6c6, 0xd7d2f5, 0xfbe7a1, 0xbfd7ea], roofs = [0x7a1f1f, 0x1f4e79, 0x2d6a4f, 0x5e3a87];
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 ? 1 : -1, z = -i * 11;
+      const h = makeHouse(walls[i], roofs[i % 4], true); h.position.set(side * 11, 0, z); h.rotation.y = -side * Math.PI / 2; g.add(h);
+      const kid = makeKid([0x1e6fd9, 0xff9f1c, 0x9b4dca, 0x2a9d48, 0xe85d9c, 0x16a3a3][i]);
+      kid.position.set(side * 6.4, 0, z + 1.2); kid.rotation.y = -side * Math.PI / 2; g.add(kid);
+      EN.houses.push({ kid, z, side, gift: null, got: false });
+    }
+    for (let i = 0; i < 40; i++) { const t = makePine(rand(0.8, 1.5)), s = i % 2 ? 1 : -1; t.position.set(s * rand(20, 60), 0, rand(-110, 30)); g.add(t); }
+    mesh(Sph(7, 24), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }), -60, 70, -160, g);
+    const sp = new Float32Array(600 * 3);
+    for (let i = 0; i < 600; i++) { const a = rand(0, Math.PI * 2), e = rand(0.15, 1.3), r = 240; sp[i * 3] = Math.cos(a) * Math.cos(e) * r; sp[i * 3 + 1] = Math.sin(e) * r; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r - 40; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    g.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, fog: false })));
+  }
+  // 썰매 (모든 장면에서 같이 써요)
+  EN.team = makeSledTeam();
+  EN.rider = makeSanta(); EN.rider.position.set(0, 0.75, 0.35); EN.rider.rotation.y = Math.PI;
+  EN.rider.userData.armL.rotation.x = -1.1; EN.rider.userData.armR.rotation.x = -1.1;
+  EN.team.userData.sled.add(EN.rider);
+  EN.team.rotation.y = 0; endW.add(EN.team);
+  // ---------- ② 아침, 트리 광장 ----------
+  {
+    const g = S[1];
+    const ground = mesh(new THREE.PlaneGeometry(160, 160), M(0xf2f6ff, { roughness: 1 }), 0, 0, 0, g); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+    const tree = makePine(2.3); tree.position.set(0, 0, -6); g.add(tree);
+    for (let k = 0; k < 30; k++) { const a = k * 2.3, y = 2 + (k / 30) * 9, r = 4.6 - (k / 30) * 3.8; const b = new THREE.Mesh(bulbGeo, BULB[k % 4]); b.scale.setScalar(2); b.position.set(Math.cos(a) * r, y, -6 + Math.sin(a) * r); g.add(b); }
+    mesh(starGeo(1.1, 0.48, 0.3), STAR_MAT, 0, 13.3, -6, g);
+    for (let k = 0; k < 6; k++) { const gf = makeGift(); gf.scale.setScalar(1.3); gf.position.set(Math.cos(k) * 3.5, 0.4, -6 + Math.sin(k) * 2.5 + 2); g.add(gf); }
+    EN.kids2 = [];
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * (0.12 + i * 0.108), kid = makeKid([0x1e6fd9, 0xff9f1c, 0x9b4dca, 0x2a9d48, 0xe85d9c, 0x16a3a3, 0xd62828, 0x3a86ff][i]);
+      kid.position.set(Math.cos(a) * -8, 0, 3 - Math.sin(a) * 3.5); kid.rotation.y = Math.atan2(5 - kid.position.x, 8 - kid.position.z); g.add(kid);
+      const gf = makeGift(); gf.scale.setScalar(0.45); gf.position.set(0, 0.95, 0.35); kid.add(gf);
+      EN.kids2.push(kid);
+    }
+    const thanks = makeLabel('고마워요 산타! 💕', '#d62828', '#fff', 1.1); thanks.position.set(-1, 4.5, 2); g.add(thanks); EN.thanks = thanks;
+    EN.santa2 = makeSanta(); EN.santa2.position.set(5, 0, 8); EN.santa2.rotation.y = Math.atan2(-5, -6); g.add(EN.santa2);
+    EN.elves2 = [0x2a9d48, 0xd62828, 0x1e6fd9, 0xff9f1c].map((c, i) => { const e = makeElf(c); e.position.set(7.5 + (i % 2) * 1.3, 0, 6.5 + (i >> 1) * 1.4 - 1); e.rotation.y = -2.4; g.add(e); return e; });
+    for (let i = 0; i < 16; i++) { const t = makePine(rand(0.9, 1.6)); const a = rand(0, Math.PI * 2); t.position.set(Math.cos(a) * rand(26, 50), 0, Math.sin(a) * rand(26, 50) - 10); g.add(t); }
+  }
+  // ---------- ③·④ 바다와 해변 ----------
+  {
+    const sea = S[2]; // 바다 위 비행 (③)
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 50, 50), new THREE.MeshStandardMaterial({ color: 0x1577b8, roughness: 0.25, metalness: 0.1 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -150); water.receiveShadow = true; sea.add(water); EN.water1 = water;
+    for (let i = 0; i < 14; i++) { const c = new THREE.Group(); for (let k = 0; k < 4; k++) mesh(Sph(rand(2, 3.5), 10), M(0xffffff, { roughness: 1 }), k * 2.6, rand(-0.5, 0.5), rand(-1, 1), c); c.position.set(rand(-60, 60), rand(18, 32), rand(-300, 20)); sea.add(c); }
+    mesh(Sph(14, 24), new THREE.MeshBasicMaterial({ color: 0xfff2a0, fog: false }), 60, 90, -330, sea);
+    const isl = new THREE.Group(); isl.position.set(0, 0, -330); sea.add(isl); // 멀리 보이는 섬
+    mesh(Sph(16, 20), M(0xf3d9a4), 0, -11, 0, isl).scale.y = 0.8;
+    for (let i = 0; i < 5; i++) { const p = makePalm(rand(6, 9)); p.position.set(rand(-8, 8), 1, rand(-5, 5)); p.scale.setScalar(1.4); isl.add(p); }
+    EN.isle = isl;
+  }
+  {
+    const b = S[3]; // 해변 (④·⑤)
+    const sand = mesh(new THREE.PlaneGeometry(220, 120), M(0xe6c07a, { roughness: 1 }), 0, 0, 40, b); sand.rotation.x = -Math.PI / 2; sand.castShadow = false;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 260, 60, 40), new THREE.MeshStandardMaterial({ color: 0x1689c4, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.92 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(0, 0.15, -128); water.receiveShadow = true; b.add(water); EN.water2 = water;
+    const foam = mesh(new THREE.PlaneGeometry(220, 1.2), M(0xffffff, { roughness: 1 }), 0, 0.17, 1.4, b); foam.rotation.x = -Math.PI / 2; foam.castShadow = false; EN.foam = foam;
+    EN.sun2 = mesh(Sph(14, 24), new THREE.MeshBasicMaterial({ color: 0xfff2a0, fog: false }), 30, 70, -260, b);
+    for (const [x, z, h, l] of [[-16, 8, 7, 0.3], [-20, 14, 6, -0.2], [17, 7, 7.5, -0.3], [22, 13, 6, 0.25], [-30, 4, 8, 0.2], [30, 3, 7, -0.2]]) { const p = makePalm(h, l); p.position.set(x, 0, z); p.rotation.y = rand(0, 6); b.add(p); }
+    const par = makeParasol(); par.position.set(6, 0, 9); b.add(par);
+    // 산타의 비치 의자
+    const chair = new THREE.Group(); chair.position.set(6, 0, 9.5); b.add(chair);
+    mesh(Box(1.4, 0.12, 2.4), M(0x1e9bff), 0, 0.55, 0, chair); const back = mesh(Box(1.4, 0.12, 1.3), M(0x1e9bff), 0, 1.05, -1.3, chair); back.rotation.x = -0.9;
+    for (const x of [-0.6, 0.6]) for (const z of [-0.9, 0.9]) mesh(Cyl(0.04, 0.04, 0.55, 6), M(0xeeeeee), x, 0.27, z, chair);
+    EN.santa4 = makeSanta(); addShades(EN.santa4, 2.04, 0.38, 0.14, 0.085);
+    const swimHat = EN.santa4; b.add(swimHat);
+    const towel = mesh(Box(1.6, 0.04, 3), M(0xff9f1c), -3, 0.03, 11, b); towel.castShadow = false;
+    for (let k = 0; k < 4; k++) mesh(Box(1.6, 0.045, 0.25), M(0xffffff), -3, 0.035, 9.8 + k * 0.8, b);
+    // 엘프들
+    EN.castle = makeSandcastle(); EN.castle.position.set(-9, 0, 5); EN.castle.scale.setScalar(0.01); b.add(EN.castle);
+    mesh(Cyl(0.25, 0.2, 0.4, 10), M(0xd62828), -7.7, 0.2, 5.6, b); // 양동이
+    EN.elfB = makeElf(0x2a9d48); EN.elfB.position.set(-7.6, 0, 4.4); EN.elfB.rotation.y = -1.8; b.add(EN.elfB); addShades(EN.elfB, 1.27, 0.27, 0.1, 0.06);
+    EN.elfP1 = makeElf(0xd62828); EN.elfP1.position.set(-3, 0, 6); b.add(EN.elfP1);
+    EN.elfP2 = makeElf(0x1e6fd9); EN.elfP2.position.set(3, 0, 6); b.add(EN.elfP2); addShades(EN.elfP2, 1.27, 0.27, 0.1, 0.06);
+    EN.ball = makeBeachBall(); b.add(EN.ball);
+    EN.elfS = makeElf(0xff9f1c); b.add(EN.elfS); EN.ring = makeSwimRing(); b.add(EN.ring);
+    EN.rudolph = makeReindeer(true); EN.rudolph.position.set(-3, 0, 11); EN.rudolph.rotation.y = 0.5; b.add(EN.rudolph);
+    addShades(EN.rudolph, 2.32, -1.24, 0.16, 0.09);
+    EN.crab = makeCrab(); EN.crab.position.set(10, 0, 4); b.add(EN.crab);
+    EN.gulls = [0, 1, 2].map(i => { const gl = makeGull(); b.add(gl); return gl; });
+    EN.sledB = makeSledTeam(); EN.sledB.position.set(18, 0, 16); EN.sledB.rotation.y = -2.3; b.add(EN.sledB);
+    EN.fw = [];
+  }
+}
+
+function setEndSky(bg, fogNear, fogFar, hc, hg, hi, sc, si) {
+  scene.background = new THREE.Color(bg); scene.fog = new THREE.Fog(bg, fogNear, fogFar);
+  hemi.color.set(hc); hemi.groundColor.set(hg); hemi.intensity = hi; sun.color.set(sc); sun.intensity = si;
+}
+function startEnding() {
+  EN.prev = phase;
+  closeCraft();
+  phase = 'ending';
+  Object.assign(EN, { t: 0, scene: -1, done: false, beach: false });
+  hideScreen(); paused = false;
+  ['hud', 'weapons', 'hint', 'bar', 'tut'].forEach(id => $(id).style.display = 'none');
+  yard.visible = false; town.visible = false;
+  balls.forEach(b => scene.remove(b.m)); balls.length = 0;
+  clearEffects();
+  renderer.domElement.style.filter = ''; renderer.domElement.style.transform = ''; $('vignette').style.opacity = 0;
+  if (CR8.bulbRed) { CR8.bulbRed = false; BULB.forEach((m, i) => { m.color.set(BULB_COLORS[i]); m.emissive.set(BULB_COLORS[i]); }); }
+  buildEnding(); endW.visible = true;
+  clearTimeout(bannerTimer); $('banner').style.opacity = 0;
+  $('cine').style.display = 'block'; $('cineText').style.textShadow = '0 0 10px #ffb300';
+  document.querySelector('.cbar.top').innerHTML = '<div style="color:#999;text-align:right;padding:10px 18px;font-size:15px">Esc: 건너뛰기</div>';
+  for (const k in keys) keys[k] = false; mouseHeld = false;
+  setHint('');
+  startMusic();
+}
+function endScene(n) { // 장면 바꾸기
+  EN.scene = n;
+  EN.s.forEach((g, i) => g.visible = i === n || (n === 4 && i === 3));
+  const team = EN.team, ud = team.userData;
+  if (n === 0) { setEndSky(0x0a1633, 40, 190, 0x8296d6, 0x223055, 0.6, 0xaec2ff, 0.55); team.visible = true; team.scale.setScalar(1); camera.position.set(14, 16, 34); }
+  if (n === 1) { setEndSky(0xa8d4f5, 50, 170, 0xffffff, 0x9aaccc, 0.85, 0xfff0d8, 1.0); team.visible = true; team.position.set(14, 0, 2); team.rotation.set(0, -2.2, 0); EN.rider.visible = false; camera.position.set(-2, 7, 22); }
+  if (n === 2) {
+    setEndSky(0x6fbef5, 60, 330, 0xdfefff, 0x3d7fa8, 0.6, 0xfff4d0, 0.75);
+    EN.rider.visible = true; addShades(EN.rider, 2.04, 0.38, 0.14, 0.085);
+    team.rotation.set(0, 0, 0); team.position.set(0, 14, 0);
+    EN.passengers = [0x2a9d48, 0xd62828, 0x1e6fd9, 0xff9f1c].map((c, i) => { const e = makeElf(c); e.position.set(i % 2 ? 0.5 : -0.5, 1.2, -0.6 - (i >> 1) * 0.55 + 0.3); e.scale.setScalar(0.7); e.rotation.y = Math.PI; ud.sled.add(e); return e; });
+    camera.position.set(10, 20, 14);
+  }
+  if (n === 3) {
+    setEndSky(0x7cc6f2, 70, 260, 0xe8f4ff, 0x8a7a5a, 0.6, 0xfff2d0, 0.8);
+    team.visible = false; EN.beach = true; startMusic();
+    EN.santa4.position.set(6, 0.75, 11); EN.santa4.rotation.set(-1.15, 0, 0); // 의자에 누워서 쉬어요
+    camera.position.set(0, 14, 34);
+  }
+  if (n === 4) { EN.sunsetT = 0; }
+}
+const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
+function waveWater(w, t, amp) {
+  const pos = w.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); pos.setZ(i, Math.sin(x * 0.15 + t * 1.6) * amp + Math.cos(y * 0.2 + t * 1.2) * amp * 0.8); }
+  pos.needsUpdate = true; w.geometry.computeVertexNormals();
+}
+function updateEnding(dt) {
+  EN.t += dt; const t = EN.t, k = Math.min(1, dt * 2);
+  let n = 0; while (n < END_SCENES.length - 1 && t >= END_SCENES[n + 1]) n++;
+  if (n > 4) n = 4;
+  if (n !== EN.scene) endScene(n);
+  const lt = t - END_SCENES[n]; // 이 장면에서 지난 시간
+  const team = EN.team, ud = team.userData;
+  ud.deer.forEach((d, i) => { d.position.y = Math.sin(t * 7 + i) * 0.25; d.userData.legs.forEach((l, j) => l.rotation.x = Math.sin(t * 9 + i + j * Math.PI / 2) * 0.7); });
+  if (n === 0) { // ① 마지막 배달
+    if (lt < dt * 1.5) setCaption('🎄 크리스마스 이브, 산타의 마지막 배달…');
+    if (lt > 5 && lt - dt <= 5) setCaption('선물이 하나씩 아이들에게 날아가요 🎁');
+    const z = 22 - lt * 6.2;
+    team.position.set(Math.sin(lt * 0.6) * 1.5, 12 + Math.sin(lt * 2) * 0.4, z); team.rotation.y = 0;
+    if (Math.random() < dt * 25) burst(new V3(team.position.x + rand(-1, 1), team.position.y + 0.2, z + 2), [0xffd54a, 0xffffff, 0x9fe8ff][Math.random() * 3 | 0], 1, 1, 0.1, 0.8);
+    for (const h of EN.houses) {
+      if (!h.gift && z < h.z + 3) { // 집 앞을 지나면 선물을 던져요
+        h.gift = makeGift(); h.gift.scale.setScalar(1.2); EN.s[0].add(h.gift);
+        h.from = team.position.clone().add(new V3(0, 0.5, 0)); h.gt = 0; SFX.drop();
+      }
+      if (h.gift && !h.got) {
+        h.gt += dt; const e = Math.min(1, h.gt / 1.1), to = h.kid.position.clone().add(new V3(-h.side * 0.5, 1.4, 0));
+        h.gift.position.lerpVectors(h.from, to, e); h.gift.position.y += Math.sin(e * Math.PI) * 3; h.gift.rotation.y += dt * 6;
+        if (e >= 1) { h.got = true; h.gift.position.copy(to); h.gift.scale.setScalar(0.6); h.kid.add(h.gift); h.gift.position.set(0, 1.0, 0.4); h.gift.rotation.set(0, 0, 0);
+          burst(to.clone().add(new V3(0, 0.5, 0)), 0xffd54a, 20, 5); popup('💕 와아! 고마워요!', to.clone().add(new V3(0, 1.5, 0)), '#ffe066', 0.7); SFX.deliver(); }
+      }
+      if (h.got) { h.kid.position.y = Math.abs(Math.sin(t * 8 + h.z)) * 0.5; h.kid.userData.arms.forEach((a, j) => a.rotation.z = (j ? 1 : -1) * (2.4 + Math.sin(t * 10) * 0.3)); }
+    }
+    if (EN.houses.every(h => h.got) && !EN.allGot) { EN.allGot = true; setCaption('모든 아이들이 선물을 받았어요! 🎉'); }
+    camTo(new V3(15, 15, z + 16), new V3(0, 4, z - 8), k);
+  } else if (n === 1) { // ② 아침 인사
+    if (lt < dt * 1.5) setCaption('다음 날 아침, 아이들이 산타에게 고맙다고 인사해요');
+    if (lt > 5 && lt - dt <= 5) { setCaption('🎅 호호호! 메리 크리스마스! …이제 우리도 좀 쉬어 볼까?'); popup('호호호! 🎅', EN.santa2.position.clone().add(new V3(0, 3.6, 0)), '#ffffff', 1); }
+    EN.kids2.forEach((kd, i) => { kd.position.y = Math.abs(Math.sin(t * 6 + i)) * 0.4; kd.userData.arms.forEach((a, j) => a.rotation.z = (j ? 1 : -1) * (2.2 + Math.sin(t * 9 + i) * 0.4)); });
+    EN.thanks.position.y = 4.5 + Math.sin(t * 2) * 0.2;
+    EN.santa2.userData.armR.rotation.z = Math.sin(t * 6) * 0.5 + 2.4; // 손 흔들기
+    EN.elves2.forEach((e, i) => { e.position.y = Math.abs(Math.sin(t * 7 + i)) * 0.2; e.userData.arms.forEach(a => a.rotation.x = -2.5 + Math.sin(t * 8 + i) * 0.4); });
+    if (Math.random() < dt * 3) burst(new V3(rand(-4, 4), rand(6, 12), -6 + rand(-2, 2)), [0xffd54a, 0xff4d6d, 0x3ddc84][Math.random() * 3 | 0], 6, 2);
+    const a = lt * 0.12;
+    camTo(new V3(Math.sin(a) * 20 + 2, 7.5, Math.cos(a) * 20 + 4), new V3(1, 2.5, 2), k);
+  } else if (n === 2) { // ③ 바다로
+    if (lt < dt * 1.5) setCaption('산타와 엘프들은 썰매를 타고 따뜻한 남쪽 바다로 떠났어요 🌊');
+    if (lt > 5 && lt - dt <= 5) setCaption('저기 섬이 보여요! 🏝️');
+    team.position.set(Math.sin(lt) * 2, 14 + Math.sin(lt * 2) * 0.6, -lt * 30);
+    team.rotation.z = Math.sin(lt) * 0.08;
+    EN.passengers.forEach((e, i) => e.userData.arms.forEach(a => a.rotation.x = -2.6 + Math.sin(t * 10 + i) * 0.3));
+    waveWater(EN.water1, t, 0.5); EN.water1.position.z = team.position.z - 150;
+    if (Math.random() < dt * 25) burst(new V3(team.position.x + rand(-1, 1), team.position.y + 0.2, team.position.z + 2), [0xffd54a, 0xffffff, 0x9fe8ff][Math.random() * 3 | 0], 1, 1, 0.1, 0.8);
+    camTo(team.position.clone().add(new V3(9, 5, 15)), team.position.clone().add(new V3(0, 1, -12)), k);
+  } else { // ④ 해변 · ⑤ 노을
+    waveWater(EN.water2, t, 0.22); EN.foam.position.z = 1.4 + Math.sin(t * 1.2) * 0.5;
+    // 모래성 쌓기
+    EN.castle.scale.setScalar(Math.max(0.01, Math.min(1, (t - END_SCENES[3] - 1) / 12)));
+    EN.elfB.userData.arms.forEach((a, j) => a.rotation.x = -1 + Math.sin(t * 9 + j * 2) * 0.7);
+    // 비치볼
+    const bt = (t * 0.55) % 2, dir = bt < 1 ? 1 : -1, e = bt < 1 ? bt : bt - 1;
+    EN.ball.position.set(-2.4 * dir + 4.8 * dir * e, 1.6 + Math.sin(e * Math.PI) * 3.5, 6); EN.ball.rotation.x += dt * 5; EN.ball.rotation.z += dt * 3;
+    [EN.elfP1, EN.elfP2].forEach((el, i) => {
+      const near = (i === 0) === (dir < 0) ? Math.max(0, 1 - e * 4) : Math.max(0, e * 4 - 3);
+      el.position.y = near * 0.6; el.rotation.y = i ? -Math.PI / 2 : Math.PI / 2; el.userData.arms.forEach(a => a.rotation.x = -2.6 * Math.max(near, 0.2));
+    });
+    // 튜브 타는 엘프
+    EN.ring.position.set(-9 + Math.sin(t * 0.4) * 3, 0.3 + Math.sin(t * 2) * 0.15, -7); EN.elfS.position.set(EN.ring.position.x, -0.25 + Math.sin(t * 2) * 0.15, -7); EN.elfS.userData.arms.forEach((a, j) => a.rotation.x = -2.8 + Math.sin(t * 3 + j) * 0.3);
+    if (Math.random() < dt * 3) burst(EN.ring.position.clone(), 0xbfeaff, 6, 2.5);
+    // 꽃게, 갈매기, 루돌프
+    EN.crab.position.x = 10 + Math.sin(t * 0.7) * 3; EN.crab.rotation.z = Math.sin(t * 12) * 0.08;
+    EN.gulls.forEach((gl, i) => { const a = t * 0.5 + i * 2.1; gl.position.set(Math.cos(a) * (14 + i * 3), 13 + i * 2 + Math.sin(t * 2 + i), -8 + Math.sin(a) * 8); gl.rotation.y = -a; gl.userData.wings.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * Math.sin(t * 8 + i) * 0.5); });
+    EN.rudolph.rotation.y = 0.5 + Math.sin(t * 0.8) * 0.3;
+    if (n === 3) {
+      const cap = [[0, '도착! 남쪽 바다의 작은 섬이에요 🏝️'], [5, '엘프들은 모래성을 쌓고 🏰'], [10, '비치볼 놀이도 하고 🏐'], [15, '산타는 선글라스를 끼고 푹 쉬어요 😎'], [20, '다 같이 바다로 첨벙첨벙! 🌊']];
+      for (const [ct, txt] of cap) if (lt >= ct && lt - dt < ct) setCaption(txt);
+      const shots = [[new V3(0, 14, 34), new V3(0, 1, -4)], [new V3(-13, 4, 11), new V3(-9, 1, 5)], [new V3(0, 3.5, 15), new V3(0, 2.2, 6)], [new V3(9, 3.2, 14), new V3(6, 1.2, 9.6)], [new V3(4, 6, 18), new V3(0, 1, -5)]];
+      const sh = shots[Math.min(4, Math.floor(lt / 5))];
+      camTo(sh[0], sh[1], Math.min(1, dt * 1.6));
+      if (lt > 20) { // 산타가 일어나 바다로 달려가요
+        const run = Math.min(1, (lt - 20) / 3);
+        EN.santa4.rotation.set(0, Math.PI, 0); EN.santa4.position.set(6 - run * 5, Math.abs(Math.sin(t * 10)) * 0.3 * (run < 1 ? 1 : 0.3), 9.9 - run * 11.5);
+        EN.santa4.userData.legL.rotation.x = Math.sin(t * 12) * 0.7; EN.santa4.userData.legR.rotation.x = -Math.sin(t * 12) * 0.7;
+        EN.santa4.userData.armL.rotation.z = -2.6; EN.santa4.userData.armR.rotation.z = 2.6;
+        if (run >= 1 && Math.random() < dt * 12) burst(EN.santa4.position.clone().add(new V3(rand(-1, 1), 0.4, rand(-1, 1))), 0xbfeaff, 8, 4);
+        if (lt - dt <= 22.5 && lt > 22.5) { tone(300, 0.3, 'sine', 0.06); burst(EN.santa4.position.clone().add(new V3(0, 0.5, 0)), 0xffffff, 40, 7); }
+      }
+    } else { // ⑤ 노을, 불꽃놀이, 끝
+      if (lt < dt * 1.5) setCaption('해가 지고… 즐거운 크리스마스가 끝나 가요');
+      const sk = Math.min(1, lt / 5);
+      setEndSky(lerpC(0x7cc6f2, 0xff9a62, sk).getHex(), 70, 260, lerpC(0xe8f4ff, 0xffc0a0, sk).getHex(), lerpC(0x8a7a5a, 0xa07050, sk).getHex(), 0.6 + sk * 0.1, lerpC(0xfff2d0, 0xff8a50, sk).getHex(), 0.8 - sk * 0.05);
+      EN.water2.material.color.copy(lerpC(0x1689c4, 0xd9755a, sk * 0.7));
+      EN.sun2.position.y = 70 - sk * 60; EN.sun2.material.color.copy(lerpC(0xfff2a0, 0xff6a3a, sk));
+      // 다 같이 바닷가에 서서 손을 흔들어요
+      const crew = [EN.santa4, EN.elfB, EN.elfP1, EN.elfP2, EN.elfS];
+      crew.forEach((c, i) => {
+        const tx = (i - 2) * 1.8, tz = 3.2;
+        c.position.x += (tx - c.position.x) * Math.min(1, dt * 2); c.position.z += (tz - c.position.z) * Math.min(1, dt * 2);
+        c.position.y = Math.abs(Math.sin(t * 5 + i)) * 0.25; c.rotation.set(0, 0, 0);
+        const ud2 = c.userData; if (ud2.armR) ud2.armR.rotation.z = 2.5 + Math.sin(t * 7 + i) * 0.4; if (ud2.arms) ud2.arms.forEach((a, j) => a.rotation.x = j ? -2.8 + Math.sin(t * 7 + i) * 0.3 : -0.3);
+      });
+      EN.ring.visible = false; EN.ball.visible = false;
+      if (lt > 3 && Math.random() < dt * 4) { // 🎆 불꽃놀이
+        const at = new V3(rand(-25, 25), rand(18, 30), rand(-40, -20)), cols = [0xff4d6d, 0xffd54a, 0x3ddc84, 0x3bb2ff, 0xff9f1c, 0xd28cff];
+        burst(at, cols[Math.random() * cols.length | 0], 40, 9, 0.15, 1.6); tone(rand(500, 900), 0.2, 'sine', 0.03);
+      }
+      if (lt > 6 && lt - dt <= 6) { const b = $('banner'); b.innerHTML = '🎄 THE END 🎄<small>메리 크리스마스! 끝까지 함께 해 줘서 고마워요 🎅</small>'; b.style.opacity = 1; clearTimeout(bannerTimer); setCaption('🎅 메리 크리스마스! 🎄'); }
+      camTo(new V3(0, 3.5, 15), new V3(0, 3, -10), Math.min(1, dt * 1.2));
+      if (lt > 12 && !EN.done) finishEnding();
+    }
+  }
+  updateSnow(dt, time, camera.position.x, camera.position.z - 20);
+  snow.visible = n <= 1;
+}
+function finishEnding() {
+  EN.done = true; P.endingSeen = true;
+  $('banner').style.opacity = 0;
+  showScreen(`<h1>🎄 THE END 🎄</h1>
+    <p style="font-size:20px">산타는 모든 아이들에게 선물을 주고,<br>엘프들과 바다에서 신나게 놀았답니다. 🏝️<br><br>메리 크리스마스! 🎅</p>
+    <button class="btn green" id="endAgain">🎬 다시 보기</button>
+    <button class="btn" id="endBack">게임으로 돌아가기</button>
+    <button class="btn" id="endHome">첫 화면</button>`);
+  $('endAgain').onclick = () => { hideScreen(); const prev = EN.prev; startEnding(); EN.prev = prev; };
+  $('endBack').onclick = () => leaveEnding(false);
+  $('endHome').onclick = () => leaveEnding(true);
+}
+function leaveEnding(home) {
+  endW.visible = false; while (endW.children.length) endW.remove(endW.children[0]);
+  $('cine').style.display = 'none'; $('cineText').style.textShadow = ''; $('banner').style.opacity = 0;
+  document.querySelector('.cbar.top').innerHTML = '';
+  snow.visible = true; clearEffects(); EN.beach = false;
+  if (home) { hideScreen(); yard.visible = true; setDay(); showTitle(); startMusic(); return; }
+  if (EN.prev === 'yard') { // 하던 해를 그대로 이어서
+    hideScreen(); yard.visible = true; setDay(); phase = 'yard'; paused = false;
+    $('hud').style.display = 'block'; $('weapons').style.display = 'flex'; lastWeaponsHTML = '';
+    startMusic();
+  } else startGame();
+}
+function skipEnding() { if (phase === 'ending' && !EN.done) { EN.t = END_SCENES[4] + 6; updateEnding(0.001); finishEnding(); } }
+
 /* ============================== 화면 전환 ============================== */
 let phase = 'title';
 const creepK = () => Math.min(1, (P.creep || 0) / 10); // 0 ~ 1: 얼마나 기괴해졌는지
@@ -3451,6 +4164,7 @@ const KEYS_HTML = `<div class="keys">
   <kbd>A</kbd> <kbd>D</kbd> 썰매 좌우로 &nbsp;|&nbsp; <kbd>스페이스바</kbd> 선물 떨어뜨리기<br>
   고리가 아이 집 굴뚝 위에서 <b>초록색</b>이 될 때 떨어뜨려요. ${PASS}집 이상 성공하면 다음 해로!<br><br>
   📅 ${START_YEAR}년 → ${START_YEAR + 1}년 → ${START_YEAR + 2}년… 해가 갈수록 눈사람이 많아지고, 코인도 많이 줘요.<br>
+  🎬 상점에서 🪙 ${ENDING_PRICE} 을 내면 <b>엔딩</b>을 볼 수 있어요<br>
   <kbd>M</kbd> 소리 켜기/끄기
 </div>`;
 function showTitle() {
@@ -3587,9 +4301,15 @@ function renderShop() {
         const b3 = !wn ? '<button class="btn gray">최고 단계</button>' : P.coins >= wn.price ? `<button class="btn" data-up="worker">🪙 ${wn.price} 강화</button>` : `<button class="btn gray">🪙 ${wn.price}</button>`;
         return `<div class="item"><div class="ic">${c.tenArms ? '🖐️' : '🔧'}</div><div class="tx"><b>작업 엘프 강화 Lv ${wl} / ${WORKER_UP.length - 1}</b><br>지금 한 작업에 ${c.work}초${wn ? ` → 다음 ${wn.work}초` : ''} · 걷기도 빨라져요<br>${c.tenArms ? '🖐️ 손 10개! 엄청 빠르게 일해요' : '최고 단계가 되면 <b>손이 10개</b>가 되어 한 작업에 0.7초!'}${P.workers ? '' : '<br>(작업 엘프를 불러야 쓸 수 있어요)'}</div>${b3}</div>`; })()}
       ${exShopHTML()}
+      <div class="item" style="background:#ffd54a33;border:3px solid #ffc93c"><div class="ic">🎬</div><div class="tx"><b>🎄 엔딩</b><br>???${P.endingSeen ? '<br>✅ 이미 봤어요. 다시 보기는 공짜!' : ''}</div>
+        ${P.endingSeen ? '<button class="btn green" data-ending="1">🎬 다시 보기</button>' : P.coins >= ENDING_PRICE ? `<button class="btn" data-ending="1">🪙 ${ENDING_PRICE} 엔딩 보기</button>` : `<button class="btn gray">🪙 ${ENDING_PRICE}</button>`}</div>
     </div>
     <button class="btn" id="closeShop">닫기 (B)</button>`);
   $('closeShop').onclick = closeShop;
+}
+function buyEnding() {
+  if (!P.endingSeen) { if (P.coins < ENDING_PRICE) return; P.coins -= ENDING_PRICE; SFX.buy(); }
+  shopBack = null; startEnding();
 }
 function closeShop() {
   if (shopBack) { const f = shopBack; shopBack = null; f(); return; }
@@ -3597,6 +4317,7 @@ function closeShop() {
 }
 $('screenBox').addEventListener('click', e => {
   const buy = e.target.dataset.buy, use = e.target.dataset.use;
+  if (e.target.dataset.ending) { buyEnding(); return; }
   if (e.target.dataset.ex) { if (buyEx(e.target.dataset.ex)) renderShop(); return; }
   if (e.target.dataset.exup) { if (buyExUpgrade(e.target.dataset.exup)) renderShop(); return; }
   if (e.target.dataset.helper) { if (buyHelper()) renderShop(); return; }
@@ -3655,6 +4376,7 @@ let mouseHeld = false;
 addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'Escape' && phase === 'ending') { skipEnding(); return; }
   if (e.code === 'KeyM') {
     muted = !muted;
     $('sound').textContent = muted ? '🔇 소리 꺼짐 (M)' : '🔊 소리 켜짐 (M)';
@@ -3716,6 +4438,7 @@ let time = 0;
   if (phase === 'yard') { if (!paused) updateYard(dt); animateYardDecor(dt, time); }
   else if (phase === 'town') updateTown(dt);
   else if (phase === 'cutscene') { updateCutscene(dt); updateMissiles(dt); animateYardDecor(dt, time); }
+  else if (phase === 'ending') updateEnding(dt);
   else if (phase === 'title' || (phase === 'over' && yard.visible)) {
     animateYardDecor(dt, time);
     camera.position.set(Math.sin(time * 0.1) * 32, 18, Math.cos(time * 0.1) * 32 + 2);
